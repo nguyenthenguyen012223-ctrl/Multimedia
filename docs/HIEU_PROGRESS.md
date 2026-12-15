@@ -3,8 +3,9 @@
 **Nhánh** `feature/visual-features` · **Phạm vi** Stage 2, công đoạn 4–6 · **Dự kiến** 8–11 giờ
 
 - [x] Đối chiếu bài giảng với [hướng dẫn của nhóm](../HUONG_DAN_TRIEN_KHAI_PROJECT_VIDEORETRIEVAL.md) và xác định đầu ra.
-- [ ] Viết thuật toán và kiểm thử độc lập.
-- [ ] Kiểm tra tích hợp, đo thời gian và bàn giao cho nhóm.
+- [x] Viết bốn module và chạy 11 kiểm thử độc lập, tất cả đều đạt.
+- [x] Đo thời gian và thử DTW của Nguyên với Hamming tạm trên ảnh tự tạo. Xem [kết quả](HIEU_REPORT.md).
+- [ ] Kiểm tra video thật với Hamming, chỉ mục và backend đầy đủ.
 - [ ] Tổng hợp báo cáo Word và slide sau khi nhận kết quả thực nghiệm.
 
 ## Đầu vào và đầu ra
@@ -29,7 +30,7 @@ Dùng Python thuần và `math`. OpenCV chỉ phục vụ đọc video, metadata
 4. **Dấu vân tay ảnh (2–3 giờ)** — `algorithms/phash.py`. Resize 32×32 rồi chuyển xám. Tự viết DCT-II hai chiều, tính theo hàng rồi cột và tái sử dụng bảng cosine. Lấy khối tần số thấp 8×8. Bỏ hệ số DC ở góc trên trái khi tìm trung vị của 63 hệ số AC. Duyệt đủ 64 hệ số theo từng hàng, ghi 1 khi lớn hơn trung vị, còn lại ghi 0.
 5. **Kiểm thử và đo tốc độ (1–1,5 giờ)** — Tạo `tests/test_visual_features.py`. Chạy `python -m unittest discover -s tests -p "test_visual_features.py" -v` từ thư mục gốc. Dùng `time.perf_counter()` đo riêng từng hàm, ghi kích thước ảnh, số lần chạy, cấu hình máy và thời gian trung vị mỗi frame.
 
-### Các ca kiểm thử dự kiến
+### Các ca kiểm thử
 
 | Dữ liệu tự tạo | Kết quả cần kiểm tra |
 |---|---|
@@ -39,12 +40,12 @@ Dùng Python thuần và `math`. OpenCV chỉ phục vụ đọc video, metadata
 | Hai ảnh chia đôi đỏ và xanh, hoán đổi trái phải | HSV giống nhau. So sánh pHash để minh họa thông tin vị trí mà histogram bỏ qua. |
 | Ảnh có hoa văn, bản tăng sáng nhẹ và ảnh khác | Chạy lặp lại để kiểm tra tính ổn định. Ghi khoảng cách Hamming thực đo, không đặt trước ngưỡng khi chưa có dữ liệu. |
 
-Với mọi ảnh hợp lệ, kiểm tra hai histogram không âm, đúng chiều và có tổng xấp xỉ 1. Kiểm tra hash đúng độ dài và chỉ chứa 0 hoặc 1. Các giá trị trên là kỳ vọng tính tay, chưa phải kết quả chạy test.
+Các giá trị trong bảng là kỳ vọng tính tay. Bộ test kiểm tra thêm hai histogram không âm, đúng chiều và có tổng xấp xỉ 1, hash đúng độ dài và chỉ chứa 0 hoặc 1.
 
 ## Ngày 2 — Tích hợp và báo cáo (2–2,5 giờ)
 
 - [ ] Cùng Tân kiểm tra một frame thật. Cùng Đức và Nguyên xác nhận cùng frame cho khoảng cách 0 trong sai số số thực, sau đó chạy thử một đoạn truy vấn có vị trí đã biết.
-- [ ] Ghi công thức, ví dụ và giới hạn vào [báo cáo cá nhân](HIEU_REPORT.md). Ghi API, ví dụ gọi, lệnh test, kết quả đo và việc còn thiếu vào [bàn giao](HIEU_HANDOVER.md).
+- [x] Ghi công thức, ví dụ và giới hạn vào [báo cáo cá nhân](HIEU_REPORT.md). Ghi API, ví dụ gọi, lệnh test, kết quả đo và việc còn thiếu vào [bàn giao](HIEU_HANDOVER.md).
 - [ ] Kiểm tra `git diff --check`, đẩy nhánh và mở PR để Nguyên duyệt khi phần mã đã qua kiểm thử.
 - [ ] Nhận bảng thực nghiệm từ Tân, ảnh GUI và kịch bản demo từ Đức, sơ đồ tích hợp từ Nguyên theo phân công trên main. Sắp xếp Word và slide theo thứ tự bài toán, dữ liệu, quy trình, ba đặc trưng, kết quả tìm kiếm, trường hợp sai và hạn chế.
 
