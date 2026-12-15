@@ -65,3 +65,33 @@
 
 ### Công việc tiếp theo
 - Xây dựng Shot Boundary Detection bằng histogram mức xám 32 bin.
+## Commit 06 – Shot Boundary Detection
+
+### Công việc đã hoàn thành
+- [x] Xây dựng hàm gray_histogram(pixels).
+- [x] Chuyển đổi ảnh BGR sang mức xám bằng công thức toán học.
+- [x] Xây dựng histogram mức xám 32 bin.
+- [x] Chuẩn hóa histogram theo L1.
+- [x] Xây dựng hàm histogram_distance().
+- [x] Xây dựng hàm detect_shots() với threshold mặc định 0.5.
+- [x] Kiểm thử histogram giống nhau và khác nhau.
+- [x] Kiểm thử chuỗi frame rỗng và chuỗi một frame.
+- [x] Kết hợp Frame Extraction với Shot Boundary Detection.
+- [x] Tuân thủ quy định tự xây dựng thuật toán bằng Python thuần.
+
+### Kết quả kiểm thử
+- Tổng số video kiểm thử: [Điền số liệu thực tế].
+- Số video xử lý thành công: [Điền số liệu thực tế].
+- Số video lỗi: [Điền số liệu thực tế].
+- Tổng số frame lấy mẫu: [Điền số liệu thực tế].
+- Tổng số cảnh phát hiện: [Điền số liệu thực tế].
+- Tổng thời gian xử lý: [Điền số liệu thực tế].
+
+### Hạn chế
+- Histogram mức xám không thể hiện đầy đủ sự khác biệt về màu sắc và cấu trúc không gian.
+- Có thể bỏ sót các cảnh có phân bố mức xám tương tự nhau.
+- Sự thay đổi ánh sáng đột ngột có thể bị nhận diện nhầm là chuyển cảnh.
+- Lấy mẫu 2 FPS làm giới hạn độ phân giải thời gian và có thể bỏ sót cảnh rất ngắn.
+
+### Công việc tiếp theo
+- Xây dựng Keyframe Extraction dựa trên histogram trung bình của từng cảnh.
