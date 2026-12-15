@@ -14,11 +14,13 @@ Dùng Python 3.11 và Tkinter. Tạo môi trường bằng `python -m venv .venv
 
 ## Phân công
 
+Tân và Hiếu mỗi người phụ trách 3 công đoạn, Đức và Nguyên mỗi người phụ trách 2 công đoạn. Mỗi thành viên tự tạo nhánh khi bắt đầu làm.
+
 | Thành viên | Công việc | Nhánh |
 |---|---|---|
-| Tân | Dữ liệu, tiền xử lý, thực nghiệm | feature/video-preprocessing |
-| Hiếu | Đặc trưng hình ảnh | feature/visual-features |
-| Đức | Độ tương tự, lập chỉ mục, giao diện | feature/indexing-ui |
-| Nguyên | DTW, tìm kiếm và tích hợp | feature/retrieval |
+| Tân | Tách frame, phát hiện cảnh, chọn keyframe, dữ liệu và thực nghiệm | feature/video-preprocessing |
+| Hiếu | HSV, LBP, pHash, báo cáo và slide | feature/visual-features |
+| Đức | Hamming, K-Means, lưu trữ, GUI và kịch bản demo | feature/indexing-ui |
+| Nguyên | Cosine, khoảng cách frame, DTW, backend và tích hợp | feature/retrieval |
 
 Xem [hướng dẫn triển khai](HUONG_DAN_TRIEN_KHAI_PROJECT_VIDEORETRIEVAL.md) để tra cứu API, cấu trúc dữ liệu và quy trình Git. Cập nhật tiến độ, báo cáo và bàn giao trong [docs](docs/).

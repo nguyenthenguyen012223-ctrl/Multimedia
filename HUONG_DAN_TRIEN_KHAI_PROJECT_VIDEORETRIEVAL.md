@@ -26,8 +26,8 @@ Video nguồn + video truy vấn (Tân)
   -> Frame Extraction (2 FPS) -> chuỗi frame đều
   -> Shot Detection -> Keyframe Extraction (nhánh lập chỉ mục)
   -> HSV Histogram + LBP + pHash (Hiếu)
-  -> Hamming + Cosine + K-Means (Đức)
-  -> Lọc ứng viên -> Subsequence DTW (Nguyên)
+  -> K-Means và lọc ứng viên (Đức)
+  -> Hamming (Đức) + Cosine (Nguyên) -> frame_distance và Subsequence DTW (Nguyên)
   -> Top 5 video + điểm + mốc thời gian
   -> Tkinter (Đức) / đánh giá Ground Truth (Tân)
 ```
@@ -45,7 +45,7 @@ Video nguồn + video truy vấn (Tân)
 | 5 | LBP | Hiếu |
 | 6 | pHash (DCT tự viết) | Hiếu |
 | 7 | Hamming Distance | Đức |
-| 8 | Cosine Similarity | Đức |
+| 8 | Cosine Similarity | Nguyên |
 | 9 | K-Means | Đức |
 | 10 | Subsequence DTW | Nguyên |
 
@@ -135,8 +135,10 @@ VideoRetrieval/
 |---|---|---|---|---|
 | Tân | Dataset, tiền xử lý, thực nghiệm | frame_extraction, shot_detection, keyframe_extraction, video_utils, evaluation.py, data JSON, results | `feature/video-preprocessing` | 7–10 |
 | Hiếu | Đặc trưng, báo cáo, slide | hsv_histogram, lbp, phash, image_utils, báo cáo tổng hợp | `feature/visual-features` | 8–11 |
-| Đức | Độ tương tự, index, GUI | hamming, cosine, kmeans, storage, interface.py | `feature/indexing-ui` | 8–11 |
-| Nguyên | DTW, backend, tích hợp, Git | subsequence_dtw, retrieval.py, main.py, config.py, README, AGENTS, requirements | `feature/retrieval` | 9–12 |
+| Đức | Hamming, index, GUI, demo | hamming, kmeans, storage, interface.py | `feature/indexing-ui` | 8–11 |
+| Nguyên | Cosine, khoảng cách frame, DTW, backend, tích hợp, Git | cosine, subsequence_dtw, retrieval.py, main.py, config.py, README, AGENTS, requirements | `feature/retrieval` | 9–12 |
+
+Nhóm chia 10 công đoạn theo tỷ lệ 3–3–2–2. Tân và Hiếu mỗi người phụ trách 3 công đoạn. Đức và Nguyên mỗi người phụ trách 2 công đoạn, đồng thời đảm nhận giao diện và backend tương ứng. Mỗi thành viên tự tạo nhánh khi bắt đầu làm.
 
 Mỗi người sở hữu test và ba file tài liệu cá nhân. Không sửa file người khác khi chưa thống nhất. Thời gian chỉ là ước tính, có thể vượt nếu Python thuần xử lý chậm.
 
@@ -193,14 +195,16 @@ Mỗi người sở hữu test và ba file tài liệu cá nhân. Không sửa f
 - pHash: resize 32×32, grayscale, DCT-II 2D tự viết (tách hai chiều hoặc chỉ tính 8×8 hệ số thấp); cache bảng cosine; lấy median của 63 hệ số AC trong khối 8×8, so sánh 64 hệ số với median, quy ước `>` cho bit 1. Không gọi DCT thư viện. Cố định thứ tự row-major.
 - Test ảnh đồng màu, ảnh thay đổi nhẹ, ảnh khác nhau, kích thước vector, hash 64 bit, kết quả lặp lại. Bàn giao module, báo cáo công thức, tổng hợp báo cáo và slide sau khi có số liệu Tân.
 
-### Stage 3 — Độ tương tự, K-Means, lưu trữ (Đức)
+### Stage 3 — Hamming, K-Means, lưu trữ (Đức) và Cosine, khoảng cách frame (Nguyên)
 
-- Hamming: đếm số vị trí bit khác nhau, kiểm tra độ dài và ký tự. Cosine: dot/(norm_a*norm_b), vector 0 trả 0; clamp sai số số học.
-- Khoảng cách frame: 0.4*(1-cosHSV)+0.3*(1-cosLBP)+0.3*Hamming/64. Với histogram không âm, kết quả thuộc [0,1].
+- Đức viết `hamming_distance` trong `algorithms/hamming.py`, đếm số vị trí bit khác nhau, kiểm tra độ dài và ký tự.
+- Nguyên viết `cosine_similarity` trong `algorithms/cosine.py` theo công thức dot/(norm_a*norm_b), vector 0 trả 0; clamp sai số số học.
+- Nguyên viết `frame_distance` trong cùng file, gọi Hamming của Đức và kết hợp theo công thức 0.4*(1-cosHSV)+0.3*(1-cosLBP)+0.3*Hamming/64. Với histogram không âm, kết quả thuộc [0,1].
 - K-Means Euclidean: vector index = nối HSV và LBP của keyframe; chuẩn hóa L2 từng khối, giữ cùng quy tắc cho query. Khởi tạo tâm từ mẫu bằng random.Random(42); gán tâm gần nhất, cập nhật trung bình, xử lý cụm rỗng bằng chọn lại điểm xa tâm; dừng khi nhãn không đổi hoặc 30 vòng. Không dùng sklearn.
 - Index: ánh xạ cluster_id -> tập video_id từ keyframe; query lấy các cụm gần nhất của keyframe và xếp ứng viên theo số lần khớp cụm, tie theo video_id; nếu thiếu ứng viên bổ sung từ toàn bộ nguồn đến giới hạn. Khi tắt index, duyệt toàn bộ video. Ghi nhận khả năng bỏ sót do lọc.
 - Cache JSON: schema_version, tham số đặc trưng, dấu vân tay file (size, mtime hoặc hash), centroid, postings. Cache sai phiên bản hoặc nguồn thay đổi phải xây lại. Ghi file tạm rồi replace.
-- Test khoảng cách, vector 0, K không hợp lệ, cụm rỗng, kết quả seed cố định, round-trip JSON và lọc ứng viên.
+- Nguyên kiểm thử Cosine với vector 0, vector cùng hướng và trực giao, sau đó kiểm tra trọng số của từng đặc trưng.
+- Đức kiểm thử Hamming, K không hợp lệ, cụm rỗng, kết quả seed cố định, round-trip JSON và lọc ứng viên.
 
 ### Stage 4 — Subsequence DTW và backend (Nguyên)
 
@@ -226,7 +230,7 @@ Tân viết evaluation.py gọi cùng API search, chạy cùng tập query cho h
 - Hit@1, Hit@5 = tỷ lệ query có đúng video nguồn trong top 1/5. Với một video đúng/query, Precision@K = số video đúng trong K / K (ghi rõ quy ước nếu trả ít hơn K).
 - Sai số start/end tuyệt đối (giây) chỉ trên query tìm đúng nguồn; báo số mẫu và tỷ lệ không tìm được. Temporal IoU = độ dài giao / độ dài hợp hai đoạn.
 - Xuất `results/per_query.csv`, `results/metrics_summary.json`, bảng so sánh runtime và hit rate; không điền số liệu giả. Ghi số query lỗi và lý do.
-- Hiếu tổng hợp Word/slide từ báo cáo của từng người, Tân cung cấp bảng thực nghiệm, Đức ảnh GUI, Nguyên sơ đồ và kịch bản demo.
+- Hiếu tổng hợp Word/slide từ báo cáo của từng người, Tân cung cấp bảng thực nghiệm, Đức chuẩn bị ảnh GUI và kịch bản demo, Nguyên cung cấp sơ đồ tích hợp.
 
 ---
 
@@ -353,10 +357,10 @@ Bắt đầu kiểm tra workspace, lập checklist, sau đó triển khai các v
 ```text
 [Dán Prompt 0 trước]
 Tôi là Đức, phụ trách Stage 3, 5. Branch: feature/indexing-ui.
-1. Viết algorithms/hamming.py, cosine.py, kmeans.py, utils/storage.py theo Stage 3; frame_distance và index phải đúng API, thống nhất vị trí hàm với Nguyên.
+1. Viết algorithms/hamming.py, algorithms/kmeans.py và utils/storage.py theo Stage 3. Bàn giao hamming_distance cho Nguyên để tích hợp vào frame_distance.
 2. Tự viết K-Means, xử lý cụm rỗng, seed, cache JSON và lọc ứng viên. Test vector và dữ liệu giả lập độc lập.
 3. Viết interface.py bằng Tkinter/ttk: chọn video/thư mục, build index, tìm kiếm, Top 5, mở video, worker thread + queue. Dùng callback test nếu backend chưa có.
-4. Kiểm thử GUI trên máy có màn hình, bàn giao ảnh giao diện và báo cáo. Không phụ trách chạy thực nghiệm toàn hệ thống (Tân phụ trách).
+4. Kiểm thử GUI trên máy có màn hình, bàn giao ảnh giao diện, kịch bản demo và báo cáo. Không phụ trách chạy thực nghiệm toàn hệ thống (Tân phụ trách).
 5. Tạo docs/DUC_PROGRESS.md, docs/DUC_REPORT.md, docs/DUC_HANDOVER.md. Handover ghi API, ví dụ gọi, file, phụ thuộc, lệnh test, kết quả thật, hạn chế và việc chưa xong.
 6. Chạy unittest thuộc phạm vi, kiểm tra git diff, chuẩn bị PR cho Leader.
 Bắt đầu kiểm tra workspace, lập checklist, sau đó triển khai các việc độc lập ngay; chỉ hỏi khi gặp blocker hoặc thay đổi hợp đồng chung.
@@ -366,11 +370,11 @@ Bắt đầu kiểm tra workspace, lập checklist, sau đó triển khai các v
 
 ```text
 [Dán Prompt 0 trước]
-Tôi là Nguyên (Leader), phụ trách Stage 4 và tích hợp. Branch: feature/retrieval.
+Tôi là Nguyên (Leader), phụ trách Cosine và frame_distance ở Stage 3, Stage 4 và tích hợp. Branch: feature/retrieval.
 1. Tạo skeleton, config.py, AGENTS.md, README.md, requirements.txt, .gitignore; chốt API, phân quyền repo và branch.
-2. Viết algorithms/subsequence_dtw.py đúng Stage 4, test truy vết và timestamp.
+2. Viết và kiểm thử cosine_similarity và frame_distance trong algorithms/cosine.py theo Stage 3. Viết algorithms/subsequence_dtw.py đúng Stage 4, test truy vết và timestamp.
 3. Viết retrieval.py, main.py, tích hợp đặc trưng, index, DTW và GUI; cung cấp build_index/search đúng schema, CLI theo mục 5.1.
-4. Review PR, kiểm tra quy định thư viện, chạy end-to-end, hỗ trợ Tân thực nghiệm, chuẩn bị demo, nghiệm thu. Không ghi đè phần thành viên khác.
+4. Review PR, kiểm tra quy định thư viện, chạy end-to-end, hỗ trợ Tân thực nghiệm, phối hợp với Đức chạy demo, nghiệm thu. Không ghi đè phần thành viên khác.
 5. Tạo docs/NGUYEN_PROGRESS.md, docs/NGUYEN_REPORT.md, docs/NGUYEN_HANDOVER.md. Handover ghi API, ví dụ gọi, file, phụ thuộc, lệnh test, kết quả thật, hạn chế và việc chưa xong.
 6. Chạy unittest thuộc phạm vi, kiểm tra git diff, chuẩn bị PR cho Leader.
 Bắt đầu kiểm tra workspace, lập checklist, sau đó triển khai các việc độc lập ngay; chỉ hỏi khi gặp blocker hoặc thay đổi hợp đồng chung.
@@ -380,12 +384,12 @@ Bắt đầu kiểm tra workspace, lập checklist, sau đó triển khai các v
 
 | Mốc | Tân | Hiếu | Đức | Nguyên |
 |---|---|---|---|---|
-| Sáng ngày 1 | Dataset mẫu, frame | Image utils | Hamming, cosine | Skeleton, API |
-| Chiều ngày 1 | Shot, keyframe, Drive | HSV, LBP, pHash | K-Means, storage | DTW |
+| Sáng ngày 1 | Dataset mẫu, frame | Image utils | Hamming, kiểm thử hash | Skeleton, API, Cosine |
+| Chiều ngày 1 | Shot, keyframe, Drive | HSV, LBP, pHash | K-Means, storage | frame_distance, DTW |
 | Tối ngày 1 | Test, bàn giao dataset | Test, PR | Index, PR | Tích hợp lần 1 |
 | Sáng ngày 2 | Evaluation | Báo cáo cá nhân | GUI | Backend, CLI |
 | Chiều ngày 2 | Thực nghiệm | Tổng hợp Word | GUI test | End-to-end |
-| Tối ngày 2 | Bảng số liệu | Slide | Ảnh GUI | Demo, nghiệm thu |
+| Tối ngày 2 | Bảng số liệu | Slide | Ảnh GUI, kịch bản demo | Tích hợp demo, nghiệm thu |
 
 ### 5.6. Checklist nghiệm thu chung
 
