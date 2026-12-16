@@ -95,3 +95,41 @@
 
 ### Công việc tiếp theo
 - Xây dựng Keyframe Extraction dựa trên histogram trung bình của từng cảnh.
+## Commit 07 – Keyframe Extraction
+
+### Công việc đã hoàn thành
+
+- [x] Xây dựng hàm mean_histogram().
+- [x] Xây dựng hàm l1_distance().
+- [x] Xây dựng hàm select_keyframes().
+- [x] Tính histogram trung bình cho từng cảnh.
+- [x] Lựa chọn frame có khoảng cách L1 nhỏ nhất.
+- [x] Xử lý trường hợp nhiều frame có khoảng cách bằng nhau.
+- [x] Kiểm tra tính hợp lệ của boundaries.
+- [x] Kiểm thử chuỗi frame rỗng và cảnh có một frame.
+- [x] Tích hợp Frame Extraction, Shot Detection và Keyframe Extraction.
+- [x] Kiểm thử pipeline tiền xử lý trên dataset thực tế.
+- [x] Xuất kết quả tiền xử lý ra results/tan_preprocessing.csv.
+
+### Kết quả kiểm thử
+
+- Tổng số video kiểm thử: [Điền số liệu thực tế].
+- Số video thành công: [Điền số liệu thực tế].
+- Số video lỗi: [Điền số liệu thực tế].
+- Tổng số frame lấy mẫu: [Điền số liệu thực tế].
+- Tổng số cảnh: [Điền số liệu thực tế].
+- Tổng số keyframe: [Điền số liệu thực tế].
+- Tỷ lệ giảm số frame: [Điền số liệu thực tế].
+- Tổng thời gian xử lý: [Điền số liệu thực tế].
+
+### Hạn chế
+
+- Chỉ lựa chọn một keyframe cho mỗi cảnh nên có thể bỏ qua một số nội dung quan trọng trong cảnh dài.
+- Histogram mức xám chưa thể hiện được đầy đủ màu sắc và cấu trúc không gian.
+- Chất lượng keyframe phụ thuộc vào kết quả của Shot Boundary Detection.
+- Keyframe chỉ dùng cho lập chỉ mục, không thay thế chuỗi frame lấy mẫu đều của Subsequence DTW.
+
+### Công việc tiếp theo
+
+- Xây dựng bộ Unit Test cho toàn bộ module tiền xử lý.
+- Bàn giao API tiền xử lý để Nguyên tích hợp vào backend.
