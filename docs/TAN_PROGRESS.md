@@ -113,14 +113,14 @@
 
 ### Kết quả kiểm thử
 
-- Tổng số video kiểm thử: [Điền số liệu thực tế].
-- Số video thành công: [Điền số liệu thực tế].
-- Số video lỗi: [Điền số liệu thực tế].
-- Tổng số frame lấy mẫu: [Điền số liệu thực tế].
-- Tổng số cảnh: [Điền số liệu thực tế].
-- Tổng số keyframe: [Điền số liệu thực tế].
-- Tỷ lệ giảm số frame: [Điền số liệu thực tế].
-- Tổng thời gian xử lý: [Điền số liệu thực tế].
+Total videos: 20
+Successful: 20
+Failed: 0
+Total sampled frames: 1624
+Total shots: 25
+Total keyframes: 25
+Reduction: 98.46 %
+Total successful processing time: 2471.48 s
 
 ### Hạn chế
 
@@ -133,3 +133,46 @@
 
 - Xây dựng bộ Unit Test cho toàn bộ module tiền xử lý.
 - Bàn giao API tiền xử lý để Nguyên tích hợp vào backend.
+
+## Commit 08 – Unit Test Video Preprocessing
+
+### Công việc đã hoàn thành
+
+- [x] Xây dựng bộ Unit Test bằng thư viện unittest.
+- [x] Kiểm thử module Video Utilities.
+- [x] Kiểm thử module Frame Extraction.
+- [x] Kiểm thử module Shot Boundary Detection.
+- [x] Kiểm thử module Keyframe Extraction.
+- [x] Kiểm thử kết hợp Shot Detection và Keyframe Extraction.
+- [x] Sử dụng Mock VideoCapture để kiểm thử độc lập.
+- [x] Kiểm thử các trường hợp dữ liệu đầu vào không hợp lệ.
+- [x] Chạy thành công toàn bộ 32 trường hợp kiểm thử.
+
+### Kết quả kiểm thử
+
+| Module | Tổng số test | Thành công | Thất bại |
+|---|---:|---:|---:|
+| Video Utilities | 4 | 4 | 0 |
+| Frame Extraction | 5 | 5 | 0 |
+| Shot Boundary Detection | 12 | 12 | 0 |
+| Keyframe Extraction | 10 | 10 | 0 |
+| Preprocessing Pipeline | 1 | 1 | 0 |
+| Tổng cộng | 32 | 32 | 0 |
+
+- Tỷ lệ kiểm thử thành công: 100%.
+- Thời gian thực hiện: 0.061 giây.
+- Kết quả unittest: OK.
+- File lưu kết quả: results/tan_unit_tests.txt.
+
+### Đánh giá
+
+Toàn bộ 32 trường hợp kiểm thử đều thành công, cho thấy các module tiền xử lý đáp ứng những yêu cầu chức năng đã được kiểm tra và có khả năng xử lý các trường hợp đặc biệt. Kết quả tạo cơ sở cho việc tích hợp các module vào hệ thống VideoRetrieval.
+
+Các Unit Test sử dụng dữ liệu mẫu và Mock VideoCapture, chưa thay thế việc đánh giá độ chính xác trên toàn bộ dataset thực tế.
+
+### Công việc tiếp theo
+
+- Bàn giao các module tiền xử lý cho Nguyên.
+- Xây dựng module Evaluation.
+- Kiểm thử các chỉ số đánh giá.
+- Thực nghiệm so sánh tìm kiếm có và không có K-Means Index.
