@@ -14,9 +14,9 @@ Nguyên đã tạo 20 clip thử từ mốc cắt trong ground truth và triển
 
 ## Đức · Kiểm tra thao tác mở video và kết quả cũ
 
-- [ ] Trong `interface.py`, lưu thư mục nguồn đã dùng cho mỗi lượt tìm kiếm hoặc xóa bảng khi đổi thư mục. Hiện dòng 489 lấy thư mục đang hiển thị nên có thể mở nhầm file cùng tên ở kho khác. Thử tìm ở kho A, chuyển sang B rồi bấm mở kết quả cũ.
-- [ ] Giới hạn thao tác mở vào file video có phần mở rộng được hỗ trợ. Với kết quả tìm kiếm, kiểm tra đường dẫn sau khi resolve vẫn thuộc kho đã tìm. Thêm test từ chối file ngoài kho và file không phải video trước khi gọi trình mở mặc định.
-- [ ] Trên bản tích hợp, thử chọn kho, lập chỉ mục, tìm kiếm, mở kết quả và xử lý video lỗi. Gửi ảnh giao diện với dữ liệu thật và kịch bản demo. Ghi rõ nếu còn dùng chế độ TEST STUB.
+- [x] Trong `interface.py`, lưu thư mục nguồn đã dùng cho mỗi lượt tìm kiếm hoặc xóa bảng khi đổi thư mục. Hiện dòng 489 lấy thư mục đang hiển thị nên có thể mở nhầm file cùng tên ở kho khác. Thử tìm ở kho A, chuyển sang B rồi bấm mở kết quả cũ.
+- [x] Giới hạn thao tác mở vào file video có phần mở rộng được hỗ trợ. Với kết quả tìm kiếm, kiểm tra đường dẫn sau khi resolve vẫn thuộc kho đã tìm. Thêm test từ chối file ngoài kho và file không phải video trước khi gọi trình mở mặc định.
+- [x] Trên bản tích hợp, thử chọn kho, lập chỉ mục, tìm kiếm, mở kết quả và xử lý video lỗi. Gửi ảnh giao diện với dữ liệu thật và kịch bản demo. Ghi rõ nếu còn dùng chế độ TEST STUB.
 
 ## Nguyên · Tích hợp và nghiệm thu
 

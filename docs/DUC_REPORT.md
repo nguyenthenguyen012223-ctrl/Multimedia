@@ -27,14 +27,22 @@
 
 - Hàm `run_gui(build_index=None, search=None)` nhận đúng cặp callback của backend (`retrieval.build_index`, `retrieval.search`). Khi chưa truyền backend, giao diện tự bật callback stub và hiển thị banner cảnh báo **CHẾ ĐỘ TEST (STUB)** màu nổi bật để không nhầm với kết quả thật.
 - Tác vụ nặng (`build_index`, `search`) chạy trong `threading.Thread(daemon=True)`, đẩy kết quả/lỗi vào `queue.Queue`, và hàm `_poll_queue` dùng `root.after(50, ...)` cập nhật `ttk.Treeview` Top 5, khóa các nút thao tác trong lúc chạy và mở khóa khi xong hoặc lỗi.
-- Mở video nguồn/truy vấn bằng `os.startfile` trên Windows hoặc `subprocess.Popen(["open"/"xdg-open", path])` trên macOS/Linux (không `shell=True`), đồng thời hiển thị rõ mốc `start_time` – `end_time` (giây) và lưu ý trình phát mặc định có thể không tự tua.
+- Mở video nguồn/truy vấn thông qua trình xem tích hợp `video_player.Player` (có nút **Mở ngoài** gọi `os.startfile` trên Windows hoặc `subprocess.Popen(["open"/"xdg-open", path])` trên macOS/Linux, không `shell=True`).
+- **Ràng buộc an toàn sau review:**
+  - `open_video_file(path)` kiểm tra tệp tồn tại và có phần mở rộng thuộc `VIDEO_EXTENSIONS` (`.mp4`, `.avi`, `.mov`, `.mkv`) trước khi gọi trình mở của hệ điều hành.
+  - `resolve_video_path(video_dir, video_id)` kiểm tra đường dẫn sau `resolve()` bắt buộc nằm trong thư mục kho nguồn (`is_relative_to`) và không thoát ra ngoài qua `../` hay đường dẫn tuyệt đối.
+  - `VideoRetrievalApp` lưu `self._result_dir` và `self._result_query` cho lượt tìm kiếm gần nhất (đồng thời xóa trạng thái cũ khi đổi chế độ hoặc bắt đầu lượt tìm mới), nên dù người dùng đổi ô thư mục kho sau khi tìm ở kho A sang kho B, thao tác mở kết quả cũ vẫn mở đúng tệp ở kho A.
 
 ## 5. Kết quả kiểm thử thực tế
 
-- Môi trường chạy: Windows, Python `3.12.16` (Tkinter khả dụng).
-- Lệnh đã chạy: `python -m unittest discover -s tests -p "test_*.py" -v`
-- Kết quả thật: **18/18 test đạt (`OK` trong `0.408s`)** trên dữ liệu tổng hợp/giả lập (`test_hamming.py`: 3, `test_kmeans.py`: 6, `test_storage.py`: 4, `test_interface.py`: 5).
-- Kiểm tra hiển thị GUI trực tiếp trên màn hình Windows (`VideoRetrievalApp(root)` + `root.update()`): cửa sổ dựng thành công kích thước `783x495+156+156`, đủ 6 cột bảng `rank, video_id, score, start_time, end_time, cost`, chế độ stub hoạt động bình thường.
+- Môi trường chạy: Windows, `.venv` Python `3.12.16`, `opencv-python 4.14.0`, Tkinter khả dụng.
+- Lệnh đã chạy: `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v`
+- Kết quả unittest: **95/95 test đạt (`OK` trong `0.601s`)** trên toàn bộ các bộ test (`test_hamming`, `test_kmeans`, `test_storage`, `test_interface`, `test_cosine`, `test_evaluation`, `test_nguyen`, `test_tan_preprocessing`, `test_video_player`, `test_visual_features`).
+- Kiểm thử GUI tích hợp với backend thật (`retrieval.build_index` và `retrieval.search` ở chế độ *Tìm video tương tự* với `use_index=True`) trên 5 video MP4 thật (`video_005.mp4`, `video_013.mp4`–`video_016.mp4`) và đoạn truy vấn cắt từ `video_005.mp4` (mốc gốc `8.64–14.08s`):
+  - Lập chỉ mục: `Lập chỉ mục xong: 5 video, 5 cụm` (`9.93s`).
+  - Tìm kiếm: `Tìm thấy 3 kết quả` (`0.57s`), hạng 1 là `video_005.mp4` với `score = 0.9490`, mốc `9.50s – 14.00s`, `cost = 0.0537` (hạng 2 `video_015.mp4`: `0.7216`; hạng 3 `video_013.mp4`: `0.7167`).
+  - Mở kết quả bằng trình xem `Player` thành công; khi thử với tệp `.mp4` hỏng (`corrupt.mp4`), backend trả lỗi `Không thể mở video` và giao diện hiển thị hộp thoại lỗi mà không treo/văng ứng dụng.
+  - Ảnh chụp màn hình giao diện thực tế (không ở chế độ stub): `docs/DUC_GUI_REAL.png`.
 
 ## 6. Kịch bản demo đề xuất (khi tích hợp đủ 4 nhánh)
 
@@ -47,6 +55,5 @@
 
 ## 7. Hạn chế và phần còn thiếu
 
-- Chưa chạy end-to-end trên kho video MP4 thật vì nhánh `feature/indexing-ui` tách từ `main` hiện chưa merge code của Tân, Hiếu và Nguyên.
 - Lọc ứng viên K-Means là tìm kiếm xấp xỉ: có thể bỏ sót video đúng nếu keyframe truy vấn rơi vào cụm khác ranh giới trước khi đạt `CANDIDATE_LIMIT`.
-- Chưa đính kèm ảnh chụp màn hình GUI chạy với dữ liệu thật; cần chụp bổ sung sau khi Leader merge 4 nhánh.
+- Đợt thử GUI tích hợp trực quan chạy trên 5 video thật trong bộ dữ liệu (`video_005.mp4`, `video_013.mp4`–`video_016.mp4`); đánh giá định lượng toàn bộ 20 video vẫn theo số liệu thực nghiệm trong `docs/KET_QUA_CHAY_THU.md` và `results/`.

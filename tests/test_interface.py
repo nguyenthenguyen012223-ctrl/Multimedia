@@ -73,6 +73,32 @@ class InterfaceLogicTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 interface.open_video_file(Path(tmp) / "missing.mp4")
 
+            non_video = Path(tmp) / "notes.txt"
+            non_video.write_text("not a video", encoding="utf-8")
+            with patch("interface.os.startfile", create=True) as mock_start, patch(
+                "interface.subprocess.Popen"
+            ) as mock_popen:
+                with self.assertRaises(ValueError):
+                    interface.open_video_file(non_video)
+                mock_start.assert_not_called()
+                mock_popen.assert_not_called()
+
+    def test_resolve_video_path_rejects_outside_repo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            repo.mkdir()
+            outside = root / "outside.mp4"
+            outside.write_bytes(b"out")
+
+            inside = repo / "clip.mp4"
+            inside.write_bytes(b"in")
+            self.assertEqual(interface.resolve_video_path(repo, "clip.mp4"), inside.resolve())
+
+            for bad_id in ("../outside.mp4", str(outside), ""):
+                with self.subTest(bad_id=bad_id), self.assertRaises(ValueError):
+                    interface.resolve_video_path(repo, bad_id)
+
     def test_stub_callbacks_clearly_marked(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -190,6 +216,74 @@ class InterfaceGuiTests(unittest.TestCase):
         self.apps.append(stub_app)
         self.assertTrue(stub_app.is_stub_mode)
         self.assertIn("STUB", stub_app.mode_label.cget("text"))
+
+    def test_open_result_uses_searched_folder_and_rejects_invalid_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo_a = root / "repo_a"
+            repo_b = root / "repo_b"
+            repo_a.mkdir()
+            repo_b.mkdir()
+            clip_a = repo_a / "same.mp4"
+            clip_b = repo_b / "same.mp4"
+            clip_a.write_bytes(b"a")
+            clip_b.write_bytes(b"b")
+            outside = root / "outside.mp4"
+            outside.write_bytes(b"out")
+            non_video = repo_a / "readme.txt"
+            non_video.write_text("txt", encoding="utf-8")
+            query = root / "query.mp4"
+            query.write_bytes(b"q")
+
+            def fake_search(query_path, video_dir, top_k=5, use_index=True):
+                return [
+                    {
+                        "video_id": "same.mp4",
+                        "score": 0.95,
+                        "start_time": 1.0,
+                        "end_time": 5.0,
+                        "cost": 0.05,
+                    }
+                ]
+
+            app = interface.VideoRetrievalApp(
+                self.root,
+                build_index=lambda _d: {"video_count": 1, "cluster_count": 1},
+                search=fake_search,
+                error_handler=lambda title, msg: self.errors.append((title, msg)),
+            )
+            self.apps.append(app)
+            app.video_dir_var.set(str(repo_a))
+            app.query_path_var.set(str(query))
+            app.start_search()
+            self.assertTrue(_pump_until(self.root, lambda: not app._busy))
+
+            # Đổi thư mục sang kho B sau khi tìm ở kho A: mở kết quả cũ vẫn phải mở từ kho A.
+            app.video_dir_var.set(str(repo_b))
+            with patch("video_player.Player") as mock_player:
+                app.open_selected_result()
+                mock_player.assert_called_once()
+                self.assertEqual(mock_player.call_args.args[1], clip_a.resolve())
+
+            # Từ chối video nằm ngoài kho đã tìm hoặc tệp không phải video.
+            selected = app.tree.selection()[0]
+            app._row_data[selected]["video_id"] = "../outside.mp4"
+            with patch("video_player.Player") as mock_player:
+                app.open_selected_result()
+                mock_player.assert_not_called()
+            self.assertIn("ngoài kho", self.errors[-1][1])
+
+            app._row_data[selected]["video_id"] = "readme.txt"
+            with patch("video_player.Player") as mock_player:
+                app.open_selected_result()
+                mock_player.assert_not_called()
+            self.assertIn("Không tìm thấy video hợp lệ", self.errors[-1][1])
+
+            app.query_path_var.set(str(non_video))
+            with patch("video_player.Player") as mock_player:
+                app.open_query_video()
+                mock_player.assert_not_called()
+            self.assertIn("Không tìm thấy video hợp lệ", self.errors[-1][1])
 
 
 if __name__ == "__main__":

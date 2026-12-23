@@ -41,24 +41,24 @@ def resolve_path(path_str, base_dir=None):
 
 
 def resolve_video_path(video_dir, video_id, base_dir=None):
-    """Tìm đường dẫn đầy đủ tới video nguồn từ thư mục kho và video_id."""
-    if not str(video_id).strip():
+    """Tìm đường dẫn đầy đủ tới video nguồn và bảo đảm nằm trong kho đã chọn."""
+    name = str(video_id).strip()
+    if not name:
         raise ValueError("Tên video không hợp lệ.")
-    dir_path = resolve_path(video_dir, base_dir=base_dir)
-    candidate = dir_path / video_id
-    if candidate.is_file():
-        return candidate
-    direct = resolve_path(video_id, base_dir=base_dir)
-    if direct.is_file():
-        return direct
+    dir_path = resolve_path(video_dir, base_dir=base_dir).resolve()
+    candidate = (dir_path / name).resolve()
+    if candidate == dir_path or not candidate.is_relative_to(dir_path):
+        raise ValueError("Video nằm ngoài kho đã tìm.")
     return candidate
 
 
 def open_video_file(path):
-    """Mở tệp video bằng trình phát mặc định của hệ điều hành (không shell=True)."""
+    """Mở tệp video hợp lệ bằng trình phát mặc định của hệ điều hành (không shell=True)."""
     target = Path(path)
     if not target.is_file():
         raise FileNotFoundError(f"Không tìm thấy tệp video: {target}")
+    if target.suffix.lower() not in _video_extensions():
+        raise ValueError(f"Định dạng video không được hỗ trợ: {target.suffix or '(không có)'}")
     if sys.platform.startswith("win"):
         os.startfile(str(target))
     elif sys.platform == "darwin":
@@ -168,6 +168,7 @@ class VideoRetrievalApp:
         self._poll_job = None
         self._row_data = {}
         self._result_dir = None
+        self._result_query = None
 
         self.video_dir_var = tk.StringVar(value=str(_default_video_dir()))
         self.query_path_var = tk.StringVar(value="")
@@ -341,6 +342,8 @@ class VideoRetrievalApp:
             self.query_path_var.set(selected)
 
     def _mode_changed(self):
+        self._result_dir = None
+        self._result_query = None
         self.populate_results([])
         self.status_var.set("Nhấn Tìm kiếm để chạy với chế độ đã chọn.")
         self.hint_var.set("So sánh màu sắc, kết cấu và bố cục. Kết quả có thể khác nguồn."
@@ -501,6 +504,8 @@ class VideoRetrievalApp:
             return
 
         use_index = bool(self.use_index_var.get())
+        self._result_dir = None
+        self._result_query = None
         self._search_dir = resolve_path(video_dir)
         self._search_query = resolve_path(query_path)
         self._indexed_search = use_index
@@ -535,13 +540,18 @@ class VideoRetrievalApp:
             return
         try:
             folder = self._result_dir or resolve_path(self.video_dir_var.get())
-            path = (folder / row["video_id"]).resolve()
-            if not path.is_relative_to(folder.resolve()):
-                raise ValueError("Video nằm ngoài kho đã tìm.")
+            path = resolve_video_path(folder, row["video_id"])
+            if path.suffix.lower() not in _video_extensions():
+                raise ValueError(f"Không tìm thấy video hợp lệ: {path}")
             if compare:
                 from video_player import Player
-                if not self._result_query.is_file() or not path.is_file():
-                    raise ValueError("Video đã di chuyển. Hãy tìm kiếm lại.")
+                if (
+                    not path.is_file()
+                    or self._result_query is None
+                    or not self._result_query.is_file()
+                    or self._result_query.suffix.lower() not in _video_extensions()
+                ):
+                    raise ValueError("Video đã di chuyển hoặc không hợp lệ. Hãy tìm kiếm lại.")
                 Player(self.root, self._result_query, open_video_file,
                        compare=(path, row["start_time"], row["end_time"]))
             else:
