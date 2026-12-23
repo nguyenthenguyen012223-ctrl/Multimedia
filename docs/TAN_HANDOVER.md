@@ -60,8 +60,7 @@ Hàm: list_videos(directory)
 
 ### 4.2. Frame Extraction
 
-Hàm: extract_frames(path, sample_fps=2)
-
+extract_frames(path, sample_fps=2, *, output_size=None)
 - Đầu vào: Đường dẫn video và tần suất lấy mẫu.
 - Tần suất mặc định: 2 FPS.
 - Đầu ra: Iterator chứa các dictionary với ba trường:
@@ -174,8 +173,9 @@ Kết quả trên chưa khẳng định độ chính xác truy hồi video hoặ
 - Việc lựa chọn một keyframe cho mỗi cảnh có thể làm mất một số thông tin trong các cảnh dài.
 - Video có độ phân giải cao và quá trình chuyển đổi pixel sang list Python có thể làm tăng chi phí xử lý.
 - Chưa thực hiện đánh giá độ chính xác phát hiện chuyển cảnh bằng dữ liệu gán nhãn thủ công.
-- Chưa thực hiện thực nghiệm truy hồi end-to-end.
-
+- Hệ thống đã được Nguyên tích hợp và thực nghiệm end-to-end trên 20 video truy vấn.
+- Quy mô bộ dữ liệu còn nhỏ, chưa đủ để đánh giá khả năng truy hồi trên các nguồn video khác.
+- Một số truy vấn vẫn có sai số định vị thời gian lớn.
 ## 10. Nội dung bàn giao cho các thành viên
 
 ### Nguyên – Backend và tích hợp
@@ -198,19 +198,83 @@ Kết quả trên chưa khẳng định độ chính xác truy hồi video hoặ
 - Sử dụng keyframe đại diện để xây dựng dữ liệu lập chỉ mục.
 - Sử dụng dataset và video truy vấn để kiểm thử hệ thống sau tích hợp.
 
-## 11. Công việc tiếp theo của Tân
+## 11. Kết quả tích hợp và thực nghiệm
 
-- Xây dựng module Evaluation.
-- Xây dựng Unit Test cho Evaluation.
-- Tính Hit@1, Hit@5 và Precision@5.
-- Tính Start MAE, End MAE và Temporal IoU.
-- Đánh giá thời gian truy hồi video.
-- So sánh hiệu quả tìm kiếm có và không có K-Means Index.
-- Hoàn thiện báo cáo cá nhân và tài liệu bàn giao cuối cùng.
+Các module tiền xử lý đã được tích hợp vào backend.
 
-## 12. Trạng thái bàn giao
+Nguyên đã triển khai evaluation.py và thực hiện
+thực nghiệm so sánh Indexed Search với Full Scan.
 
-- Stage 0 – Dataset: Đã tạo dataset và ground truth; cần hoàn thiện thông tin nguồn, giấy phép và chia sẻ dữ liệu.
-- Stage 1 – Video Preprocessing: Đã triển khai và kiểm thử thành công.
-- Stage 6 – Evaluation: Chưa hoàn thành.
-- Trạng thái tích hợp: Sẵn sàng để trưởng nhóm review và tích hợp các module tiền xử lý.
+| Chỉ số | Indexed | Full Scan |
+|---|---:|---:|
+| Hit@1 | 100% | 100% |
+| Hit@5 | 100% | 100% |
+| Precision@5 | 20% | 20% |
+| Start MAE | 0.418s | 0.418s |
+| End MAE | 0.676s | 0.676s |
+| IoU | 86.36% | 86.36% |
+| Query Time | 3.220s | 4.369s |
+
+Kết quả thực nghiệm được tổng hợp từ
+results/bounded/metrics_summary.json.
+
+Thời gian truy vấn trung bình giảm khoảng 26.3%
+trong điều kiện thực nghiệm có tái sử dụng cache.
+
+## 12. Hướng dẫn kiểm thử và chạy hệ thống
+
+Cài đặt thư viện:
+
+    python -m pip install -r requirements.txt
+
+Kiểm thử tiền xử lý:
+
+    python -m unittest discover -s tests -p "test_tan_preprocessing.py" -v
+
+Kiểm thử toàn hệ thống:
+
+    python -m unittest discover -s tests -p "test_*.py" -v
+
+Nếu chưa có các video truy vấn thử nghiệm:
+
+    python prepare_queries.py
+
+Xây dựng chỉ mục:
+
+    python main.py --build-index --video-dir database/videos
+
+Khởi động giao diện:
+
+    python main.py --gui
+
+Chạy đánh giá:
+
+    python evaluation.py --output results/local
+
+## 13. Trạng thái bàn giao cuối cùng
+
+- Stage 0: Đã chuẩn bị dataset và Ground Truth.
+  Các thông tin nguồn, giấy phép và quyền truy cập
+  Drive còn thiếu cần tiếp tục xác minh.
+- Stage 1: Hoàn thành đầy đủ các module tiền xử lý.
+- Unit Test: 32/32 trường hợp thành công.
+- Stage 6: Evaluation và thực nghiệm tích hợp đã
+  được Nguyên thực hiện.
+- Báo cáo cá nhân: Hoàn thành.
+- Backend Integration: Hoàn thành.
+- PR giai đoạn tiền xử lý: Đã merge vào main.
+
+## 14. Danh sách bàn giao cuối cùng
+
+- utils/video_utils.py
+- algorithms/frame_extraction.py
+- algorithms/shot_detection.py
+- algorithms/keyframe_extraction.py
+- data/dataset_manifest.json
+- data/ground_truth.json
+- tests/test_tan_preprocessing.py
+- results/tan_preprocessing.csv
+- results/tan_unit_tests.txt
+- docs/TAN_PROGRESS.md
+- docs/TAN_REPORT.md
+- docs/TAN_HANDOVER.md
