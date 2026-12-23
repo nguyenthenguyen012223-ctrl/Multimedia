@@ -1,6 +1,7 @@
 """Kiểm thử đơn vị cho interface.py (bảng kết quả, callback, thread + queue, mở video)."""
 
 import tempfile
+import threading
 import time
 import tkinter as tk
 import unittest
@@ -284,6 +285,94 @@ class InterfaceGuiTests(unittest.TestCase):
                 app.open_query_video()
                 mock_player.assert_not_called()
             self.assertIn("Không tìm thấy video hợp lệ", self.errors[-1][1])
+
+    def test_preview_alert_does_not_unlock_active_search_or_mix_results(self):
+        release_first = threading.Event()
+        started = []
+
+        def slow_search(query_path, video_dir, top_k=5, use_index=True):
+            started.append(query_path)
+            release_first.wait(timeout=2.0)
+            return [
+                {
+                    "video_id": "video_005.mp4",
+                    "score": 0.949,
+                    "start_time": 9.5,
+                    "end_time": 14.0,
+                    "cost": 0.0537,
+                }
+            ]
+
+        app = interface.VideoRetrievalApp(
+            self.root,
+            build_index=lambda _d: {"video_count": 1, "cluster_count": 1},
+            search=slow_search,
+            error_handler=lambda title, msg: self.errors.append((title, msg)),
+        )
+        self.apps.append(app)
+        app.video_dir_var.set("database/videos")
+        app.query_path_var.set("data/queries/query_005.mp4")
+
+        app.start_search()
+        self.assertTrue(app._busy)
+        for widget in (
+            app.build_btn,
+            app.search_btn,
+            app.video_dir_entry,
+            app.query_entry,
+            app.use_index_chk,
+            app.top_k_spin,
+            app.open_query_btn,
+        ):
+            self.assertEqual(str(widget.cget("state")), "disabled")
+
+        # Gây cảnh báo xem trước khi lượt tìm vẫn đang chạy: không được mở khóa worker.
+        app.query_path_var.set("")
+        app.open_query_video()
+        self.assertEqual(self.errors[-1], ("Lỗi VideoRetrieval", "Chưa chọn video truy vấn."))
+        self.assertTrue(app._busy)
+        self.assertEqual(str(app.search_btn.cget("state")), "disabled")
+
+        # Thử bắt đầu lượt tìm thứ hai khi lượt đầu chưa xong: phải bị chặn.
+        app.query_path_var.set("data/queries/query_002.mp4")
+        app.start_search()
+        self.assertEqual(started, ["data/queries/query_005.mp4"])
+
+        # Gói tin cũ từ mã lượt khác phải bị bỏ qua.
+        app.task_queue.put(
+            (
+                "search_done",
+                (
+                    0,
+                    interface.resolve_path("database/videos"),
+                    interface.resolve_path("data/queries/stale.mp4"),
+                    True,
+                    "original",
+                    [
+                        {
+                            "video_id": "stale.mp4",
+                            "score": 0.99,
+                            "start_time": 0.0,
+                            "end_time": 1.0,
+                            "cost": 0.01,
+                        }
+                    ],
+                ),
+            )
+        )
+        app.task_queue.put(("worker_error", (0, "stale error")))
+        self.root.update()
+        self.assertTrue(app._busy)
+        self.assertEqual(len(app.tree.get_children()), 0)
+
+        release_first.set()
+        self.assertTrue(_pump_until(self.root, lambda: not app._busy))
+        self.assertEqual(app._result_query, interface.resolve_path("data/queries/query_005.mp4"))
+        self.assertEqual(len(app.tree.get_children()), 1)
+        first_item = app.tree.item(app.tree.get_children()[0], "values")
+        self.assertEqual(first_item[1], "video_005.mp4")
+        self.assertEqual(str(app.search_btn.cget("state")), "normal")
+        self.assertEqual(str(app.open_query_btn.cget("state")), "normal")
 
 
 if __name__ == "__main__":

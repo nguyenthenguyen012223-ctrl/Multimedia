@@ -64,9 +64,9 @@
   .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
   ```
 - Kết quả trên máy Windows (Python `3.12.16`):
-  - `Ran 95 tests in 0.601s — OK` (toàn bộ 95 test toàn dự án đều đạt, gồm 21 test của phần Đức trong `test_hamming.py`, `test_kmeans.py`, `test_storage.py`, `test_interface.py`).
+  - `Ran 96 tests in 0.732s — OK` (toàn bộ 96 test toàn dự án đều đạt; riêng 4 module của Đức đạt **21/21**: `test_hamming.py`: 3, `test_kmeans.py`: 6, `test_storage.py`: 4, `test_interface.py`: 8).
 - Kiểm thử GUI tích hợp với `retrieval.build_index` / `retrieval.search` trên 5 video MP4 thật (`video_005.mp4`, `video_013.mp4`–`video_016.mp4`) + `query_005.mp4`: lập chỉ mục `5 video, 5 cụm` (`9.93s`), tìm kiếm ra `video_005.mp4` hạng 1 (`score=0.9490`, `9.50–14.00s`, `0.57s`), mở `Player` thành công, xử lý lỗi video hỏng an toàn; ảnh chụp tại `docs/DUC_GUI_REAL.png`.
 
 ## 5. Hạn chế và việc chưa xong
 
-- Cần push nhánh `feature/indexing-ui` sau cập nhật review để Nguyên duyệt merge vào `main`.
+- Cần push bản cập nhật mới nhất trên nhánh `feature/indexing-ui` và tạo PR để Nguyên duyệt merge vào `main`.

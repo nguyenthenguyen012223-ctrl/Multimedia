@@ -31,13 +31,14 @@
 - **Ràng buộc an toàn sau review:**
   - `open_video_file(path)` kiểm tra tệp tồn tại và có phần mở rộng thuộc `VIDEO_EXTENSIONS` (`.mp4`, `.avi`, `.mov`, `.mkv`) trước khi gọi trình mở của hệ điều hành.
   - `resolve_video_path(video_dir, video_id)` kiểm tra đường dẫn sau `resolve()` bắt buộc nằm trong thư mục kho nguồn (`is_relative_to`) và không thoát ra ngoài qua `../` hay đường dẫn tuyệt đối.
+  - `VideoRetrievalApp` tách cảnh báo UI/xem trước (`_show_alert`) khỏi lỗi kết thúc worker (`_handle_worker_error`), khóa toàn bộ điều khiển xung đột trong `_set_busy` (`video_dir_entry`, `query_entry`, `use_index_chk`, `top_k_spin`, `open_query_btn`, `open_result_btn`, `compare_btn`, các nút chế độ/chọn/tìm), và gắn `request_id` cùng `search_dir`/`search_query` vào gói tin gửi qua `task_queue` để không bao giờ mở khóa sớm hoặc ghép nhầm truy vấn với kết quả của lượt khác.
   - `VideoRetrievalApp` lưu `self._result_dir` và `self._result_query` cho lượt tìm kiếm gần nhất (đồng thời xóa trạng thái cũ khi đổi chế độ hoặc bắt đầu lượt tìm mới), nên dù người dùng đổi ô thư mục kho sau khi tìm ở kho A sang kho B, thao tác mở kết quả cũ vẫn mở đúng tệp ở kho A.
 
 ## 5. Kết quả kiểm thử thực tế
 
 - Môi trường chạy: Windows, `.venv` Python `3.12.16`, `opencv-python 4.14.0`, Tkinter khả dụng.
 - Lệnh đã chạy: `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v`
-- Kết quả unittest: **95/95 test đạt (`OK` trong `0.601s`)** trên toàn bộ các bộ test (`test_hamming`, `test_kmeans`, `test_storage`, `test_interface`, `test_cosine`, `test_evaluation`, `test_nguyen`, `test_tan_preprocessing`, `test_video_player`, `test_visual_features`).
+- Kết quả unittest: **96/96 test đạt (`OK` trong `0.732s`)** trên toàn bộ các bộ test (trong đó 4 module của Đức có **21/21 test đạt**: `test_hamming`: 3, `test_kmeans`: 6, `test_storage`: 4, `test_interface`: 8).
 - Kiểm thử GUI tích hợp với backend thật (`retrieval.build_index` và `retrieval.search` ở chế độ *Tìm video tương tự* với `use_index=True`) trên 5 video MP4 thật (`video_005.mp4`, `video_013.mp4`–`video_016.mp4`) và đoạn truy vấn cắt từ `video_005.mp4` (mốc gốc `8.64–14.08s`):
   - Lập chỉ mục: `Lập chỉ mục xong: 5 video, 5 cụm` (`9.93s`).
   - Tìm kiếm: `Tìm thấy 3 kết quả` (`0.57s`), hạng 1 là `video_005.mp4` với `score = 0.9490`, mốc `9.50s – 14.00s`, `cost = 0.0537` (hạng 2 `video_015.mp4`: `0.7216`; hạng 3 `video_013.mp4`: `0.7167`).
