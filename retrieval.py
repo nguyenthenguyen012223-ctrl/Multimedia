@@ -6,8 +6,8 @@ from pathlib import Path
 import config
 from algorithms import (frame_extraction, hsv_histogram, keyframe_extraction,
                         kmeans, lbp, phash, shot_detection)
-from algorithms.subsequence_dtw import subsequence_dtw
-from utils import image_utils, storage, video_utils
+from algorithms.subsequence_dtw import bounded_dtw
+from utils import storage, video_utils
 
 
 def _require(module, name):
@@ -19,15 +19,15 @@ def _require(module, name):
 
 def _extract(path):
     extract = _require(frame_extraction, "extract_frames")
-    resize = _require(image_utils, "resize")
     histogram = _require(shot_detection, "gray_histogram")
     hsv = _require(hsv_histogram, "hsv_histogram")
     texture = _require(lbp, "lbp_histogram")
     hash_frame = _require(phash, "phash")
     duration = _require(video_utils, "video_duration")(path)
     frames, histograms = [], []
-    for sample in extract(path, config.SAMPLE_FPS):
-        pixels = resize(sample["pixels"], config.IMAGE_SIZE, config.IMAGE_SIZE)
+    # Sampling 64 -> 32 on every second pixel matches direct 32x32 sampling.
+    for sample in extract(path, config.SAMPLE_FPS, output_size=config.IMAGE_SIZE):
+        pixels = sample["pixels"]
         histograms.append(histogram(pixels))
         frames.append({
             "frame_index": sample["frame_index"],
@@ -103,7 +103,9 @@ def build_index(video_dir):
 
 def _match(query, source):
     frames = source["frames"]
-    match = subsequence_dtw(query["frames"], frames)
+    match = bounded_dtw(query["frames"], frames, query["duration"], source["duration"])
+    if match is None:
+        return None
     cost = match["cost"]
     end = frames[match["end_index"]]["timestamp"] + 1 / config.SAMPLE_FPS
     return {"video_id": source["video_id"], "score": 1 / (1 + cost),
@@ -111,8 +113,11 @@ def _match(query, source):
             "end_time": min(source["duration"], end), "cost": cost}
 
 
-def search(query_path, video_dir, top_k=5, use_index=True):
+def search(query_path, video_dir, top_k=5, use_index=True, *, mode="original"):
     """Return up to five distinct matches, sorted by cost then video ID."""
+    if mode not in ("original", "similar"):
+        raise ValueError("Chế độ tìm kiếm không hợp lệ.")
+    threshold = config.MIN_MATCH_SCORE if mode == "original" else config.MIN_SIMILAR_SCORE
     if type(top_k) is not int or top_k < 1:
         raise ValueError("top_k phải là số nguyên dương.")
     path = config.ROOT / query_path
@@ -125,6 +130,7 @@ def search(query_path, video_dir, top_k=5, use_index=True):
         limit = min(len(ids), config.CANDIDATE_LIMIT)
         selected = _require(kmeans, "select_candidates")(query, index, limit)
         ids = list(dict.fromkeys(i for i in [*selected, *ids] if i in sources))[:limit]
-    results = [_match(query, sources[i]) for i in ids]
+    matches = (_match(query, sources[i]) for i in ids)
+    results = [r for r in matches if r is not None and r["score"] >= threshold]
     results.sort(key=lambda result: (result["cost"], result["video_id"]))
     return results[:min(top_k, config.TOP_K)]

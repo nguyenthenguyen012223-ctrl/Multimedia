@@ -123,7 +123,7 @@ def make_stub_callbacks():
             "stub_mode": True,
         }
 
-    def stub_search(query_path, video_dir, top_k=5, use_index=True):
+    def stub_search(query_path, video_dir, top_k=5, use_index=True, *, mode="original"):
         query = resolve_path(query_path)
         if not query.is_file():
             raise ValueError(f"Không tìm thấy video truy vấn: {query}")
@@ -167,10 +167,12 @@ class VideoRetrievalApp:
         self._busy = False
         self._poll_job = None
         self._row_data = {}
+        self._result_dir = None
 
         self.video_dir_var = tk.StringVar(value=str(_default_video_dir()))
         self.query_path_var = tk.StringVar(value="")
         self.use_index_var = tk.BooleanVar(value=True)
+        self.search_mode = tk.StringVar(value="original")
         self.top_k_var = tk.IntVar(value=_default_top_k())
         self.status_var = tk.StringVar(value="Sẵn sàng.")
         self.hint_var = tk.StringVar(
@@ -181,7 +183,7 @@ class VideoRetrievalApp:
         self._schedule_poll()
 
     def _build_widgets(self):
-        self.root.title("VideoRetrieval — Tìm kiếm & Định vị Đoạn Video")
+        self.root.title("VideoRetrieval — Tìm video gốc và video tương tự")
         self.root.minsize(780, 480)
 
         container = ttk.Frame(self.root, padding=12)
@@ -226,8 +228,22 @@ class VideoRetrievalApp:
         )
         self.browse_query_btn.grid(row=1, column=2, padx=(8, 0), pady=4)
 
+        modes = ttk.Frame(input_frame)
+        modes.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(6, 0))
+        ttk.Label(modes, text="Chế độ tìm kiếm").pack(side=tk.LEFT)
+        self.mode_buttons = []
+        for key, label, score in (
+            ("original", "Tìm video gốc", getattr(config, "MIN_MATCH_SCORE", 0.88)),
+            ("similar", "Tìm video tương tự", getattr(config, "MIN_SIMILAR_SCORE", 0.70)),
+        ):
+            button = ttk.Radiobutton(modes, variable=self.search_mode, value=key,
+                                     text=f"{label} (≥ {score:.2f})".replace(".", ","),
+                                     command=self._mode_changed)
+            button.pack(side=tk.LEFT, padx=(18, 0))
+            self.mode_buttons.append(button)
+
         options_frame = ttk.Frame(input_frame)
-        options_frame.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(6, 0))
+        options_frame.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(6, 0))
 
         self.use_index_chk = ttk.Checkbutton(
             options_frame,
@@ -260,7 +276,7 @@ class VideoRetrievalApp:
         self.search_btn.pack(side=tk.LEFT, padx=(0, 8))
 
         self.open_result_btn = ttk.Button(
-            action_frame, text="Mở video kết quả", command=self.open_selected_result
+            action_frame, text="Mở video kết quả", command=self.open_selected_result, state="disabled"
         )
         self.open_result_btn.pack(side=tk.LEFT, padx=(0, 8))
 
@@ -268,6 +284,11 @@ class VideoRetrievalApp:
             action_frame, text="Mở video truy vấn", command=self.open_query_video
         )
         self.open_query_btn.pack(side=tk.LEFT)
+        self.compare_btn = ttk.Button(
+            action_frame, text="So sánh song song", state="disabled",
+            command=lambda: self.open_selected_result(compare=True)
+        )
+        self.compare_btn.pack(side=tk.LEFT, padx=8)
 
         table_frame = ttk.LabelFrame(container, text="Kết quả Top 5", padding=8)
         table_frame.pack(fill=tk.BOTH, expand=True, pady=(0, 8))
@@ -319,10 +340,18 @@ class VideoRetrievalApp:
         if selected:
             self.query_path_var.set(selected)
 
+    def _mode_changed(self):
+        self.populate_results([])
+        self.status_var.set("Nhấn Tìm kiếm để chạy với chế độ đã chọn.")
+        self.hint_var.set("So sánh màu sắc, kết cấu và bố cục. Kết quả có thể khác nguồn."
+                          if self.search_mode.get() == "similar"
+                          else "Dùng một đoạn cắt để xác định video gốc trong kho.")
+
     def _set_busy(self, busy, status_text=None):
         self._busy = busy
         state = "disabled" if busy else "normal"
         for widget in (
+            *self.mode_buttons,
             self.build_btn,
             self.search_btn,
             self.browse_dir_btn,
@@ -367,10 +396,20 @@ class VideoRetrievalApp:
             self.status_var.set(f"{prefix}Lập chỉ mục hoàn tất.")
 
     def _handle_search_done(self, results):
+        self._result_dir = self._search_dir
+        self._result_query = self._search_query
         self._set_busy(False)
         self.populate_results(results)
         prefix = "[TEST STUB] " if self.is_stub_mode else ""
-        self.status_var.set(f"{prefix}Tìm thấy {len(self._row_data)} kết quả.")
+        if not results:
+            self.status_var.set(prefix + "Không tìm thấy video phù hợp.")
+            if self.search_mode.get() == "original":
+                self.hint_var.set("Muốn xem cảnh gần giống? Chọn Tìm video tương tự rồi nhấn Tìm kiếm.")
+            else:
+                self.hint_var.set("Thử bỏ chọn K-Means để quét toàn bộ kho."
+                                  if self._indexed_search else "Đã quét toàn bộ kho. Hãy thử một đoạn khác.")
+        else:
+            self.status_var.set(f"{prefix}Tìm thấy {len(self._row_data)} kết quả. Chọn So sánh song song để đối chiếu.")
 
     def _handle_error(self, message):
         self._set_busy(False, f"Lỗi: {message}")
@@ -383,6 +422,8 @@ class VideoRetrievalApp:
         self._row_data.clear()
 
         formatted = format_results_for_table(results)
+        self.compare_btn.configure(state="normal" if formatted else "disabled")
+        self.open_result_btn.configure(state="normal" if formatted else "disabled")
         for row in formatted:
             item_id = self.tree.insert(
                 "",
@@ -408,7 +449,7 @@ class VideoRetrievalApp:
         self.hint_var.set(
             f"Video: {row['video_id']} | Mốc khớp: "
             f"{float(row['start_time']):.2f}s – {float(row['end_time']):.2f}s "
-            "(trình phát mặc định có thể không tự tua tới mốc thời gian)."
+            "• Nhấn đúp để xem từ mốc khớp."
         )
 
     def _on_select_row(self, _event=None):
@@ -460,6 +501,12 @@ class VideoRetrievalApp:
             return
 
         use_index = bool(self.use_index_var.get())
+        self._search_dir = resolve_path(video_dir)
+        self._search_query = resolve_path(query_path)
+        self._indexed_search = use_index
+        options = {"mode": "similar"} if self.search_mode.get() == "similar" else {}
+        self.populate_results([])
+        self.hint_var.set("")
         self._set_busy(True, "Đang trích xuất đặc trưng và tìm kiếm...")
 
         def worker():
@@ -469,6 +516,7 @@ class VideoRetrievalApp:
                     video_dir,
                     top_k=top_k,
                     use_index=use_index,
+                    **options,
                 )
                 self.task_queue.put(("search_done", results))
             except Exception as exc:
@@ -476,7 +524,7 @@ class VideoRetrievalApp:
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def open_selected_result(self):
+    def open_selected_result(self, compare=False):
         """Mở video nguồn của dòng đang chọn trong bảng kết quả."""
         selected = self.tree.selection()
         if not selected:
@@ -486,22 +534,39 @@ class VideoRetrievalApp:
         if row is None:
             return
         try:
-            path = resolve_video_path(self.video_dir_var.get(), row["video_id"])
-            open_video_file(path)
+            folder = self._result_dir or resolve_path(self.video_dir_var.get())
+            path = (folder / row["video_id"]).resolve()
+            if not path.is_relative_to(folder.resolve()):
+                raise ValueError("Video nằm ngoài kho đã tìm.")
+            if compare:
+                from video_player import Player
+                if not self._result_query.is_file() or not path.is_file():
+                    raise ValueError("Video đã di chuyển. Hãy tìm kiếm lại.")
+                Player(self.root, self._result_query, open_video_file,
+                       compare=(path, row["start_time"], row["end_time"]))
+            else:
+                self._preview(path, row["start_time"], row["end_time"])
             self._update_hint_for_row(row)
         except Exception as exc:
             self._handle_error(str(exc))
 
     def open_query_video(self):
-        """Mở video truy vấn hiện tại bằng trình phát mặc định."""
+        """Xem và tua video truy vấn."""
         query_str = self.query_path_var.get().strip()
         if not query_str:
             self._handle_error("Chưa chọn video truy vấn.")
             return
         try:
-            open_video_file(resolve_path(query_str))
+            self._preview(resolve_path(query_str))
         except Exception as exc:
             self._handle_error(str(exc))
+
+    def _preview(self, path, start=0.0, end=None):
+        from video_player import Player
+
+        if not path.is_file() or path.suffix.lower() not in _video_extensions():
+            raise ValueError(f"Không tìm thấy video hợp lệ: {path}")
+        return Player(self.root, path, open_video_file, start, end)
 
     def close(self):
         """Hủy lịch đọc queue khi đóng cửa sổ."""

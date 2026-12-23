@@ -11,7 +11,19 @@ import math
 from pathlib import Path
 
 
-def extract_frames(path, sample_fps=2):
+def _sample_pixels(frame, size):
+    """Nearest neighbor on the decoded BGR buffer, without a full-frame list."""
+    height, width, _ = frame.shape
+    buf = memoryview(frame).cast("B")
+    columns = [3 * (x * width // size) for x in range(size)]
+    pixels = []
+    for y in range(size):
+        offset = (y * height // size) * width * 3
+        pixels.append([list(buf[offset+x:offset+x+3]) for x in columns])
+    return pixels
+
+
+def extract_frames(path, sample_fps=2, *, output_size=None):
     """
     Trich xuat khung hinh theo tan suat lay mau.
 
@@ -25,6 +37,8 @@ def extract_frames(path, sample_fps=2):
         pixels: Ma tran pixel BGR dang list.
     """
 
+    if output_size is not None and (type(output_size) is not int or output_size <= 0):
+        raise ValueError("output_size phải là số nguyên dương")
     if not math.isfinite(sample_fps) or sample_fps <= 0:
         raise ValueError("sample_fps phai lon hon 0")
 
@@ -57,20 +71,24 @@ def extract_frames(path, sample_fps=2):
 
         while True:
 
+            selected = fps <= sample_fps or frame_index == target_index
+            if output_size is not None and not selected:
+                if not capture.grab():
+                    break
+                frame_index += 1
+                continue
             success, frame = capture.read()
 
             if not success:
                 break
 
-            if (
-                fps <= sample_fps
-                or frame_index == target_index
-            ):
+            if selected:
 
                 yield {
                     "frame_index": frame_index,
                     "timestamp": frame_index / fps,
-                    "pixels": frame.tolist()
+                    "pixels": (frame.tolist() if output_size is None
+                               else _sample_pixels(frame, output_size))
                 }
 
                 if fps > sample_fps:

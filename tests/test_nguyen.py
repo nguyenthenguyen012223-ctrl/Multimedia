@@ -12,7 +12,7 @@ import interface
 import main
 import retrieval as r
 from algorithms import cosine
-from algorithms.subsequence_dtw import subsequence_dtw
+from algorithms.subsequence_dtw import subsequence_dtw, bounded_dtw
 
 
 class DtwTests(unittest.TestCase):
@@ -30,6 +30,19 @@ class DtwTests(unittest.TestCase):
         for args in [("", "a"), ("a", "")]:
             with self.assertRaises(ValueError):
                 subsequence_dtw(*args)
+
+    def test_duration_bounds(self):
+        frames = [{"timestamp": i/2} for i in range(10)]
+        self.assertIsNone(bounded_dtw(frames, frames[:6], 5, 3))
+        # A single perfect frame cannot explain a five-second query.
+        match = bounded_dtw([frames[0]]*10, frames, 5, 5)
+        self.assertEqual(match["end_index"] - match["start_index"] + 1, 7)
+        self.assertGreater(match["cost"], 0)
+
+    def test_window_upper_limit(self):
+        frames = [{"timestamp": i/2} for i in range(20)]
+        match = bounded_dtw(frames, frames, 5, 10)
+        self.assertLessEqual(match["end_index"] - match["start_index"] + 1, 13)
 
     def test_short_source(self):
         self.assertEqual(subsequence_dtw("aab", "a"),
@@ -60,13 +73,12 @@ class BackendTests(unittest.TestCase):
         def stub(module, name, fn):
             return self.enterContext(patch.object(module, name, create=True, side_effect=fn))
 
-        def samples(path, fps):
+        def samples(path, fps, *, output_size=None):
             for i, c in enumerate(path.read_text()):
                 yield {"pixels": c, "timestamp": 0.01 + i / fps, "frame_index": i * 15}
 
         self.extract = stub(r.frame_extraction, "extract_frames", samples)
-        stub(r.video_utils, "video_duration", lambda p: 1.2)
-        stub(r.image_utils, "resize", lambda p, w, h: p)
+        stub(r.video_utils, "video_duration", lambda p: 0.9 if p == self.query else 1.2)
         stub(r.shot_detection, "gray_histogram", lambda p: [1])
         stub(r.shot_detection, "detect_shots", lambda h, t: [0])
         stub(r.keyframe_extraction, "select_keyframes", lambda h, b: [0])
@@ -91,10 +103,21 @@ class BackendTests(unittest.TestCase):
     def test_candidates(self):
         with patch.object(config, "CANDIDATE_LIMIT", 2):
             results = r.search(self.query, self.videos)
-        self.assertEqual([x["video_id"] for x in results], ["f.mp4", "a.mp4"])
-        self.assertEqual(results[1]["score"], 0.5)
-        self.assertEqual(results[1]["end_time"], 0.51)
+        self.assertEqual([x["video_id"] for x in results], ["f.mp4"])
         self.assertNotIn(self.query.name, self.fit.call_args.args[0])
+
+    def test_no_match(self):
+        self.query.write_text("zz")
+        for mode in (True, False):
+            self.assertEqual(r.search(self.query, self.videos, use_index=mode), [])
+
+    def test_search_modes(self):
+        with patch.object(r, "_match", return_value={"cost": 0.25, "score": 0.8,
+                                                     "video_id": "a.mp4"}):
+            self.assertEqual(r.search(self.query, self.videos), [])
+            self.assertEqual(r.search(self.query, self.videos, 1, mode="similar")[0]["score"], 0.8)
+        with self.assertRaises(ValueError):
+            r.search(self.query, self.videos, mode="invalid")
 
     def test_cache(self):
         self.assertEqual(r.build_index(self.videos)["cluster_count"], 6)

@@ -14,4 +14,4 @@ Backend dùng timestamp thực của frame đầu và cộng 1/SAMPLE_FPS vào t
 
 20 bài kiểm thử đạt trên dữ liệu giả lập. Bài kiểm tra kết nối Cosine với DTW chỉ giả lập Hamming. Trong một lần đối chiếu riêng, chi phí và hai đầu đoạn khớp đều trùng với truy vết ma trận đầy đủ trên 3.844 cặp chuỗi nhị phân dài 1 đến 5, dùng khoảng cách 0 hoặc 1.
 
-Chưa đo độ chính xác hoặc tốc độ trên video thật. DTW cho phép nhiều frame truy vấn khớp một frame nguồn. Lọc ứng viên có thể bỏ sót video. Backend giữ đặc trưng của toàn kho trong RAM khi tìm kiếm.
+Phần trên mô tả DTW ban đầu. Backend dùng bản giới hạn thời lượng và ngưỡng điểm. Xem [kết quả trên video thật](KET_QUA_CHAY_THU.md). DTW cho phép nhiều frame truy vấn khớp một frame nguồn. Lọc ứng viên có thể bỏ sót video. Backend giữ đặc trưng của toàn kho trong RAM khi tìm kiếm.

@@ -16,6 +16,8 @@ def main(argv=None):
     parser.add_argument("--video-dir", default=config.VIDEO_DIR)
     parser.add_argument("--top-k", type=int, default=config.TOP_K)
     parser.add_argument("--no-index", action="store_true")
+    parser.add_argument("--mode", choices=("original", "similar"), default="original",
+                        help="Chế độ truy vấn video gốc hoặc video tương tự")
     args = parser.parse_args(argv)
     try:
         if args.gui:
@@ -29,7 +31,7 @@ def main(argv=None):
             result = retrieval.build_index(args.video_dir)
         else:
             result = retrieval.search(args.query, args.video_dir, args.top_k,
-                                      use_index=not args.no_index)
+                                      use_index=not args.no_index, mode=args.mode)
         print(json.dumps(result, ensure_ascii=False, indent=2))
     except (OSError, ValueError, RuntimeError, ImportError) as exc:
         parser.error(str(exc))
