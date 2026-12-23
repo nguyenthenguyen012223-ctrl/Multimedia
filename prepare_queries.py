@@ -1,6 +1,6 @@
 """Build local silent test clips. OpenCV only decodes source frames."""
 
-import cv2, json, struct
+import cv2, json, math, struct
 from pathlib import Path
 
 
@@ -116,22 +116,49 @@ def movie(w, h, sizes, offsets, duration):
     )
 
 
-def make(item):
+def is_valid_clip(path):
+    """Kiểm tra tệp clip đã tồn tại có mở và đọc được ít nhất một khung hình không."""
+    target = Path(path)
+    if not target.is_file() or target.stat().st_size == 0:
+        return False
+    cap = cv2.VideoCapture(str(target))
+    try:
+        if not cap.isOpened():
+            return False
+        if int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) < 1:
+            return False
+        ok, _ = cap.read()
+        return bool(ok)
+    finally:
+        cap.release()
+
+
+def make(item, source_dir=Path("database/videos"), query_dir=Path("data/queries")):
     for key in ("source", "query"):
         name = Path(item[key])
         if name.name != item[key] or name.suffix.lower() != ".mp4":
             raise ValueError("Expected an MP4 filename")
-    dest = Path("data/queries") / item["query"]
+    dest = Path(query_dir) / item["query"]
     if dest.exists():
-        return
+        if is_valid_clip(dest):
+            return
+        raise ValueError(
+            f"Clip truy vấn đã tồn tại nhưng rỗng hoặc hỏng, hãy kiểm tra hoặc xóa để tạo lại: {dest}"
+        )
+    src = Path(source_dir) / item["source"]
+    if not src.is_file():
+        raise FileNotFoundError(f"Không tìm thấy video nguồn: {src}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(".part.mp4")
-    cap = cv2.VideoCapture("database/videos/" + item["source"])
+    cap = cv2.VideoCapture(str(src))
+    if not cap.isOpened():
+        cap.release()
+        raise ValueError(f"Không thể mở video nguồn: {src}")
     fps = cap.get(cv2.CAP_PROP_FPS)
     start = item["start_time"]
     duration = round((item["end_time"] - start) * 1000000)
     count = (duration + 124999) // 125000
-    if fps < 8 or count < 2 or start < 0:
+    if not math.isfinite(fps) or fps < 8 or count < 2 or start < 0:
         cap.release()
         raise ValueError("Invalid clip interval or input FPS")
     idx = round(start * fps)

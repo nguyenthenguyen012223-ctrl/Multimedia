@@ -5,6 +5,7 @@ import csv
 import json
 import os
 import platform
+import sys
 from pathlib import Path
 from time import perf_counter
 
@@ -71,9 +72,23 @@ def summarize(rows):
     )
 
 
+def has_valid_runs(report):
+    """Kiểm tra có ít nhất một lượt truy vấn không lỗi trong kết quả đánh giá."""
+    return any(
+        report[mode]["count"] > report[mode]["errors"]
+        for mode in ("indexed", "full")
+        if mode in report
+    )
+
+
 def evaluate(labels, query_dir, video_dir, output):
     if not labels:
         raise ValueError("Danh sách truy vấn rỗng.")
+    query_dir = Path(query_dir)
+    video_dir = Path(video_dir)
+    output = Path(output)
+    if not query_dir.is_dir():
+        raise ValueError(f"Không tìm thấy thư mục truy vấn: {query_dir}")
     started = perf_counter()
     metadata = build_index(video_dir)
     report = dict(
@@ -126,7 +141,7 @@ def evaluate(labels, query_dir, video_dir, output):
     return report
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--video-dir", type=Path, default=config.VIDEO_DIR)
     parser.add_argument(
@@ -134,6 +149,17 @@ if __name__ == "__main__":
     )
     parser.add_argument("--query-dir", type=Path, default=config.ROOT / "data/queries")
     parser.add_argument("--output", type=Path, default=config.ROOT / "results")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     labels = json.loads(args.ground_truth.read_text(encoding="utf-8-sig"))
-    evaluate(labels, args.query_dir, args.video_dir, args.output)
+    report = evaluate(labels, args.query_dir, args.video_dir, args.output)
+    if not has_valid_runs(report):
+        print(
+            "Lỗi: Không có lượt truy vấn hợp lệ nào (xem per_query.csv để chẩn đoán).",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
