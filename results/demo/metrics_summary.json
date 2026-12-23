@@ -1,0 +1,41 @@
+{
+  "build_seconds": 0.6317456999095157,
+  "index": {
+    "video_count": 20,
+    "cluster_count": 8,
+    "schema_version": 1
+  },
+  "cache": "Reused where valid, warmed before both modes",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+  "threads": 12,
+  "python": "3.11.15",
+  "sample_fps": 2,
+  "candidate_limit": 10,
+  "indexed": {
+    "count": 20,
+    "errors": 0,
+    "found": 20,
+    "miss_rate": 0.0,
+    "hit1": 1.0,
+    "hit5": 1.0,
+    "precision5": 0.20000000000000004,
+    "start_error": 0.3433312499999997,
+    "end_error": 0.8494745666666663,
+    "iou": 0.8463844001564199,
+    "seconds": 1.7816496949992142
+  },
+  "full": {
+    "count": 20,
+    "errors": 0,
+    "found": 20,
+    "miss_rate": 0.0,
+    "hit1": 1.0,
+    "hit5": 1.0,
+    "precision5": 0.20000000000000004,
+    "start_error": 0.3433312499999997,
+    "end_error": 0.8494745666666663,
+    "iou": 0.8463844001564199,
+    "seconds": 3.301501339999959
+  }
+}
