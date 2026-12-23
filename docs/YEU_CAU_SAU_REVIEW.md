@@ -8,9 +8,9 @@ Nguyên đã tạo 20 clip thử từ mốc cắt trong ground truth và triển
 - [ ] Bổ sung `source_url` và `license` cho 20 bản ghi trong `data/dataset_manifest.json`. Nếu chưa rõ quyền sử dụng, ghi tình trạng và báo nhóm trước khi đưa vào demo. Cập nhật checklist đầu `docs/TAN_PROGRESS.md` và tài liệu bàn giao.
 ## Hiếu · Đồng bộ cách xử lý ảnh trước khi tạo cache
 
-- [ ] Sửa ví dụ `describe()` trong `docs/HIEU_HANDOVER.md`. Dùng `small = resize(pixels, 64, 64)` cho HSV và LBP. Gọi `phash(pixels)` trên ảnh gốc để hàm tự resize xuống 32×32. Áp dụng giống nhau cho nguồn và truy vấn.
-- [ ] Thêm test theo ví dụ trên với ảnh lớn hơn 64×64. Kiểm tra HSV 72 chiều, LBP 256 chiều, tổng mỗi histogram xấp xỉ 1 và pHash đủ 64 bit. Trên frame đầu của video_010, Cosine giữa LBP ảnh gốc và ảnh thu nhỏ chỉ khoảng 0,49 nên cần thống nhất đầu vào.
-- [ ] Đo thời gian trên một frame Full HD và một frame 4K. Xem xét giảm số lần duyệt toàn ảnh khi resize, giữ nguyên kiểm tra đầu vào và kết quả đặc trưng.
+- [x] Sửa ví dụ `describe()` trong `docs/HIEU_HANDOVER.md`. Dùng `small = resize(pixels, 64, 64)` cho HSV và LBP. Gọi `phash(pixels)` trên ảnh gốc để hàm tự resize xuống 32×32. Áp dụng giống nhau cho nguồn và truy vấn.
+- [x] Thêm test theo ví dụ trên với ảnh lớn hơn 64×64. Kiểm tra HSV 72 chiều, LBP 256 chiều, tổng mỗi histogram xấp xỉ 1 và pHash đủ 64 bit. Trên frame đầu của video_010, Cosine giữa LBP ảnh gốc và ảnh thu nhỏ chỉ khoảng 0,49 nên cần thống nhất đầu vào.
+- [x] Đo thời gian trên một frame Full HD và một frame 4K. Xem xét giảm số lần duyệt toàn ảnh khi resize, giữ nguyên kiểm tra đầu vào và kết quả đặc trưng.
 
 ## Đức · Kiểm tra thao tác mở video và kết quả cũ
 

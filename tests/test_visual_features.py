@@ -102,6 +102,27 @@ class HashTests(unittest.TestCase):
         expected = "".join("1" if c > median else "0" for c in coefficients)
         self.assertEqual(phash(pattern(32, 32)), expected)
 
+    def test_describe_large_image_consistency(self):
+        # Ảnh lớn hơn 64x64: thu nhỏ về 64x64 cho HSV và LBP, gọi phash trên ảnh gốc.
+        for width, height in ((160, 120), (192, 128)):
+            with self.subTest(width=width, height=height):
+                image = pattern(width, height)
+                small = resize(image, 64, 64)
+                hsv = hsv_histogram(small)
+                lbp = lbp_histogram(small)
+                digest = phash(image)
+
+                self.assertEqual(len(hsv), 72)
+                self.assertAlmostEqual(sum(hsv), 1.0)
+                self.assertGreaterEqual(min(hsv), 0.0)
+
+                self.assertEqual(len(lbp), 256)
+                self.assertAlmostEqual(sum(lbp), 1.0)
+                self.assertGreaterEqual(min(lbp), 0.0)
+
+                self.assertRegex(digest, r"^[01]{64}$")
+                self.assertEqual(phash(small), digest)
+
 
 if __name__ == "__main__":
     unittest.main()
