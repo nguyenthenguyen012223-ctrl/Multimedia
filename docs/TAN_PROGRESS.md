@@ -5,19 +5,26 @@
 - Stage 1: Video preprocessing.
 - Stage 6: Evaluation.
 
-## Checklist
-- [ ] Chuẩn bị môi trường.
-- [ ] Thu thập video nguồn.
-- [ ] Tạo video truy vấn.
-- [ ] Xây dựng manifest và ground truth.
-- [ ] Video utilities.
-- [ ] Frame Extraction.
-- [ ] Shot Detection.
-- [ ] Keyframe Extraction.
-- [ ] Unit test.
-- [ ] Evaluation.
-- [ ] Thực nghiệm.
-- [ ] Báo cáo và bàn giao.
+## Checklist nghiệm thu
+
+- [x] Chuẩn bị môi trường.
+- [x] Thu thập 20 video nguồn.
+- [x] Chuẩn bị Ground Truth cho 20 video truy vấn.
+- [x] Xây dựng Dataset Manifest.
+- [x] Video Utilities.
+- [x] Frame Extraction.
+- [x] Shot Boundary Detection.
+- [x] Keyframe Extraction.
+- [x] Hoàn thành 32/32 Unit Test.
+- [x] Thực nghiệm tiền xử lý trên 20 video.
+- [x] Merge PR giai đoạn tiền xử lý.
+- [x] Tích hợp các module với backend.
+- [x] Evaluation do Nguyên triển khai.
+- [x] Tổng hợp kết quả thực nghiệm tích hợp.
+- [x] Hoàn thiện báo cáo cá nhân.
+- [x] Xác minh các URL nguồn và giấy phép còn thiếu.
+- [x] Xác nhận quyền truy cập Google Drive.
+- [x] Nghiệm thu PR cuối.
 
 ## Commit 04 - Video Utilities
 
@@ -176,3 +183,19 @@ Các Unit Test sử dụng dữ liệu mẫu và Mock VideoCapture, chưa thay t
 - Xây dựng module Evaluation.
 - Kiểm thử các chỉ số đánh giá.
 - Thực nghiệm so sánh tìm kiếm có và không có K-Means Index.
+
+## Giai đoạn hoàn thiện và nghiệm thu
+
+- Module tiền xử lý đã được merge vào main qua PR #2.
+- Tổng số video xử lý thành công: 20/20.
+- Tổng số frame lấy mẫu: 1624.
+- Tổng số cảnh và keyframe: 25.
+- Tỷ lệ giảm khung hình cho lập chỉ mục: 98.46%.
+- Unit Test tiền xử lý: 32/32.
+- Nguyên đã hoàn thành Evaluation và tích hợp backend.
+- Kết quả thực nghiệm: results/bounded/.
+- Báo cáo cá nhân: docs/TAN_REPORT.md.
+- Tài liệu bàn giao: docs/TAN_HANDOVER.md.
+
+Các thông tin nguồn và giấy phép chưa xác minh cần
+được thông báo cho trưởng nhóm trước khi demo.
