@@ -3,8 +3,8 @@
 ## API trong retrieval.py
 
 - `build_index(video_dir)` trả về video_count, cluster_count và schema_version.
-- `search(query_path, video_dir, top_k=5, use_index=True)` trả về danh sách kết quả theo mục 1.3. Dùng False để quét toàn bộ nguồn. Đường dẫn tương đối tính từ thư mục dự án.
-- `algorithms.subsequence_dtw.subsequence_dtw(query, source)` nhận hai danh sách frame đặc trưng, trả cost, start_index và end_index tính cả hai đầu. Chuỗi rỗng gây ValueError.
+- `search(query_path, video_dir, top_k=5, use_index=True, *, mode="original")` trả về danh sách kết quả theo mục 1.3 (hỗ trợ `mode="original"` ngưỡng `0.88` và `mode="similar"` ngưỡng `0.70`). Dùng `use_index=False` để quét toàn bộ nguồn. Đường dẫn tương đối tính từ thư mục dự án.
+- `algorithms.subsequence_dtw.bounded_dtw(query, source, duration, source_duration)` được backend sử dụng để giới hạn thời lượng khớp trong `70–130%` thời lượng truy vấn; `subsequence_dtw(query, source)` vẫn được giữ để đối chiếu. Chuỗi rỗng gây ValueError.
 
 ## Các hàm cần kết nối
 
@@ -22,7 +22,7 @@ Các hàm đã có trong mục 1.3 giữ nguyên chữ ký. Dưới đây là qu
 | Đức | utils.storage.load_json(path), save_json(path, record) | Đọc dict và ghi nguyên tử qua file tạm. record chứa signature và data |
 | Đức | interface.run_gui(build_index, search) | Mở GUI với hai callback theo thứ tự đã ghi |
 
-Backend chuyển ảnh gốc cho phash và ảnh 64×64 cho HSV, LBP, histogram cảnh. Đổi SCHEMA_VERSION khi thay đổi cách biểu diễn đặc trưng. Cache tách riêng theo đường dẫn kho nguồn.
+Backend gọi `extract_frames(path, config.SAMPLE_FPS, output_size=64)` để lấy mẫu `64×64` từ bộ đệm giải mã cho HSV, LBP, histogram cảnh và truyền tiếp cho `phash` (lấy mẫu tiếp `64×64 -> 32×32` trên từng pixel cách đều khớp với lấy mẫu trực tiếp `32×32` từ ảnh gốc). Đổi `SCHEMA_VERSION` khi thay đổi cách biểu diễn đặc trưng. Cache tách riêng theo đường dẫn kho nguồn.
 
 ## Kiểm tra
 
