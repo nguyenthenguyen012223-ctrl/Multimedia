@@ -14,4 +14,8 @@ Backend dùng timestamp thực của frame đầu và cộng 1/SAMPLE_FPS vào t
 
 20 bài kiểm thử đạt trên dữ liệu giả lập. Bài kiểm tra kết nối Cosine với DTW chỉ giả lập Hamming. Trong một lần đối chiếu riêng, chi phí và hai đầu đoạn khớp đều trùng với truy vết ma trận đầy đủ trên 3.844 cặp chuỗi nhị phân dài 1 đến 5, dùng khoảng cách 0 hoặc 1.
 
-Phần trên mô tả DTW ban đầu. Backend dùng bản giới hạn thời lượng và ngưỡng điểm. Xem [kết quả trên video thật](KET_QUA_CHAY_THU.md). DTW cho phép nhiều frame truy vấn khớp một frame nguồn. Lọc ứng viên có thể bỏ sót video. Backend giữ đặc trưng của toàn kho trong RAM khi tìm kiếm.
+Phần trên mô tả DTW ban đầu. Backend dùng bản giới hạn thời lượng (`bounded_dtw`, `70–130%` thời lượng truy vấn) và ngưỡng điểm theo chế độ tìm kiếm. Xem [kết quả trên video thật](KET_QUA_CHAY_THU.md). DTW cho phép nhiều frame truy vấn dồn vào một frame nguồn; lọc ứng viên có thể bỏ sót video; backend giữ đặc trưng của toàn kho trong RAM khi tìm kiếm.
+
+### Hạn chế định vị trên trường hợp `query_003.mp4`
+
+Trên `video_003.mp4` (mốc tham chiếu `50,3169–56,4230` giây), cả hai chế độ bật và tắt K-Means đều xếp đúng `video_003.mp4` ở hạng 1 nhưng chọn cửa sổ chỉ số `93–101` (`46,5131–50,9838` giây, `IoU = 0,0673`), lệch so với cửa sổ gần mốc tham chiếu nhất `101–112` (`50,4838–56,4893` giây). Đối chiếu trực tiếp cho thấy cửa sổ lệch vẫn nằm trong biên độ dài `70–130%` và đạt chi phí DTW thấp hơn một chút (`0,023972`, điểm `0,976589`) so với cửa sổ gần mốc tham chiếu (`0,024962`, điểm `0,975646`) do nhiều khung hình trong cảnh lặp lại tương đồng về màu/kết cấu và DTW cho phép nén nhiều frame truy vấn vào ít frame nguồn. Mốc tham chiếu được giữ nguyên; mọi ràng buộc bổ sung (như giới hạn số frame dồn liên tiếp hoặc phạt độ lệch thời lượng) cần được đánh giá trên tập truy vấn độc lập để tránh tối ưu hóa cục bộ trên bộ thử 20 clip.
