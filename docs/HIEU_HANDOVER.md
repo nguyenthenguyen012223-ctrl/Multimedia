@@ -6,14 +6,16 @@ Chạy từ thư mục gốc của repo. Ba hàm dùng Python thuần, chỉ c�
 from algorithms.hsv_histogram import hsv_histogram
 from algorithms.lbp import lbp_histogram
 from algorithms.phash import phash
+from utils.image_utils import resize
 
 def describe(frame):
     pixels = frame["pixels"]
+    small = resize(pixels, 64, 64)
     return {
         "frame_index": frame["frame_index"],
         "timestamp": frame["timestamp"],
-        "hsv": hsv_histogram(pixels),
-        "lbp": lbp_histogram(pixels),
+        "hsv": hsv_histogram(small),
+        "lbp": lbp_histogram(small),
         "phash": phash(pixels),
     }
 
@@ -23,7 +25,7 @@ assert sample["hsv"][8] == sample["lbp"][255] == 1.0
 assert sample["phash"] == "1" + "0" * 63
 ```
 
-Truyền trực tiếp từng frame từ `extract_frames` của Tân cho `describe`. Mỗi hàng phải là list có cùng chiều rộng, mỗi pixel là list ba số nguyên BGR từ 0 đến 255. Ảnh rỗng, sai cấu trúc hoặc sai miền giá trị gây `ValueError`. LBP yêu cầu ít nhất 3×3.
+Áp dụng cùng quy tắc thu nhỏ `64×64` cho cả video nguồn và đoạn truy vấn trước khi tính HSV/LBP (trên ảnh lớn như `video_010.mp4`, LBP giữa ảnh gốc và ảnh thu nhỏ lệch mạnh). Trong luồng tích hợp thực tế của `retrieval.py`, `extract_frames(path, 2, output_size=64)` lấy mẫu láng giềng gần nhất trực tiếp từ bộ đệm giải mã về `64×64`, sau đó `phash` thu tiếp về `32×32` (khớp với lấy mẫu trực tiếp `32×32` từ ảnh gốc). Mỗi hàng đầu vào phải là list có cùng chiều rộng, mỗi pixel là list ba số nguyên BGR từ 0 đến 255. Ảnh rỗng, sai cấu trúc hoặc sai miền giá trị gây `ValueError`. LBP yêu cầu ít nhất 3×3.
 
 | Tệp | Đầu ra |
 |---|---|
@@ -41,10 +43,8 @@ python -S -m unittest discover -s tests -p "test_visual_features.py" -v
 python -S -m tests.benchmark_visual_features
 ```
 
-Tùy chọn `-S` giúp kiểm tra độc lập với các gói cài ngoài. 11/11 ca đạt. [Báo cáo](HIEU_REPORT.md) ghi thời gian đo và phép thử DTW với Hamming tạm.
+Tùy chọn `-S` giúp kiểm tra độc lập với các gói cài ngoài. 12/12 ca đạt (bao gồm ca kiểm tra đồng bộ `describe()` trên ảnh lớn hơn `64×64`). [Báo cáo](HIEU_REPORT.md) ghi thời gian đo trên ảnh tự tạo và frame Full HD / 4K thật.
 
 ## Còn cần xác nhận
 
-- Chạy lại với Hamming của Đức và frame thật từ Tân. So sánh kết quả tìm kiếm khi bật và tắt chỉ mục.
-- Chốt kích thước ảnh với Nguyên trước khi tạo cache. Hiện chỉ pHash tự resize, HSV và LBP dùng nguyên kích thước truyền vào.
-- Nhận kết quả thực nghiệm, sơ đồ và ảnh GUI để hoàn thiện Word và slide nhóm.
+- Nhận đầy đủ kết quả thực nghiệm, sơ đồ tích hợp và ảnh GUI để hoàn thiện Word và slide nhóm.

@@ -3,10 +3,10 @@
 **Nhánh** `feature/visual-features` · **Phạm vi** Stage 2, công đoạn 4–6 · **Dự kiến** 8–11 giờ
 
 - [x] Đối chiếu bài giảng với [hướng dẫn của nhóm](../HUONG_DAN_TRIEN_KHAI_PROJECT_VIDEORETRIEVAL.md) và xác định đầu ra.
-- [x] Viết bốn module và chạy 11 kiểm thử độc lập, tất cả đều đạt.
-- [x] Đo thời gian và thử DTW của Nguyên với Hamming tạm trên ảnh tự tạo. Xem [kết quả](HIEU_REPORT.md).
-- [ ] Kiểm tra video thật với Hamming, chỉ mục và backend đầy đủ.
-- [ ] Tổng hợp báo cáo Word và slide sau khi nhận kết quả thực nghiệm.
+- [x] Viết bốn module và chạy 12 kiểm thử độc lập (gồm kiểm tra đồng bộ `describe()` trên ảnh lớn hơn `64×64`), tất cả đều đạt.
+- [x] Đo thời gian ảnh tự tạo và frame Full HD / 4K thật, tối ưu duyệt một lượt cho `grayscale` và `hsv_histogram`. Xem [kết quả](HIEU_REPORT.md).
+- [x] Kiểm tra video thật với Hamming, chỉ mục và backend đầy đủ (đồng bộ `64×64` cho HSV/LBP và `32×32` cho pHash).
+- [ ] Tổng hợp báo cáo Word và slide sau khi nhận đủ kết quả và ảnh GUI của nhóm.
 
 ## Đầu vào và đầu ra
 
