@@ -41,24 +41,24 @@ def resolve_path(path_str, base_dir=None):
 
 
 def resolve_video_path(video_dir, video_id, base_dir=None):
-    """Tìm đường dẫn đầy đủ tới video nguồn từ thư mục kho và video_id."""
-    if not str(video_id).strip():
+    """Tìm đường dẫn đầy đủ tới video nguồn và bảo đảm nằm trong kho đã chọn."""
+    name = str(video_id).strip()
+    if not name:
         raise ValueError("Tên video không hợp lệ.")
-    dir_path = resolve_path(video_dir, base_dir=base_dir)
-    candidate = dir_path / video_id
-    if candidate.is_file():
-        return candidate
-    direct = resolve_path(video_id, base_dir=base_dir)
-    if direct.is_file():
-        return direct
+    dir_path = resolve_path(video_dir, base_dir=base_dir).resolve()
+    candidate = (dir_path / name).resolve()
+    if candidate == dir_path or not candidate.is_relative_to(dir_path):
+        raise ValueError("Video nằm ngoài kho đã tìm.")
     return candidate
 
 
 def open_video_file(path):
-    """Mở tệp video bằng trình phát mặc định của hệ điều hành (không shell=True)."""
+    """Mở tệp video hợp lệ bằng trình phát mặc định của hệ điều hành (không shell=True)."""
     target = Path(path)
     if not target.is_file():
         raise FileNotFoundError(f"Không tìm thấy tệp video: {target}")
+    if target.suffix.lower() not in _video_extensions():
+        raise ValueError(f"Định dạng video không được hỗ trợ: {target.suffix or '(không có)'}")
     if sys.platform.startswith("win"):
         os.startfile(str(target))
     elif sys.platform == "darwin":
@@ -165,9 +165,12 @@ class VideoRetrievalApp:
 
         self.task_queue = queue.Queue()
         self._busy = False
+        self._request_seq = 0
+        self._active_request_id = None
         self._poll_job = None
         self._row_data = {}
         self._result_dir = None
+        self._result_query = None
 
         self.video_dir_var = tk.StringVar(value=str(_default_video_dir()))
         self.query_path_var = tk.StringVar(value="")
@@ -341,6 +344,8 @@ class VideoRetrievalApp:
             self.query_path_var.set(selected)
 
     def _mode_changed(self):
+        self._result_dir = None
+        self._result_query = None
         self.populate_results([])
         self.status_var.set("Nhấn Tìm kiếm để chạy với chế độ đã chọn.")
         self.hint_var.set("So sánh màu sắc, kết cấu và bố cục. Kết quả có thể khác nguồn."
@@ -356,8 +361,16 @@ class VideoRetrievalApp:
             self.search_btn,
             self.browse_dir_btn,
             self.browse_query_btn,
+            self.video_dir_entry,
+            self.query_entry,
+            self.use_index_chk,
+            self.top_k_spin,
+            self.open_query_btn,
         ):
             widget.configure(state=state)
+        result_state = "disabled" if busy or not self._row_data else "normal"
+        self.open_result_btn.configure(state=result_state)
+        self.compare_btn.configure(state=result_state)
         if status_text is not None:
             self.status_var.set(status_text)
 
@@ -372,11 +385,29 @@ class VideoRetrievalApp:
             while True:
                 kind, payload = self.task_queue.get_nowait()
                 if kind == "build_done":
-                    self._handle_build_done(payload)
+                    request_id, metadata = payload
+                    if request_id == self._active_request_id:
+                        self._active_request_id = None
+                        self._handle_build_done(metadata)
                 elif kind == "search_done":
-                    self._handle_search_done(payload)
+                    request_id, search_dir, search_query, use_index, mode, results = payload
+                    if request_id == self._active_request_id:
+                        self._active_request_id = None
+                        self._handle_search_done(
+                            results,
+                            search_dir=search_dir,
+                            search_query=search_query,
+                            use_index=use_index,
+                            mode=mode,
+                        )
+                elif kind == "worker_error":
+                    request_id, message = payload
+                    if request_id == self._active_request_id:
+                        self._active_request_id = None
+                        self._handle_worker_error(message)
                 elif kind == "error":
-                    self._handle_error(payload)
+                    self._active_request_id = None
+                    self._handle_worker_error(payload)
         except queue.Empty:
             pass
         finally:
@@ -395,25 +426,44 @@ class VideoRetrievalApp:
         else:
             self.status_var.set(f"{prefix}Lập chỉ mục hoàn tất.")
 
-    def _handle_search_done(self, results):
-        self._result_dir = self._search_dir
-        self._result_query = self._search_query
-        self._set_busy(False)
+    def _handle_search_done(
+        self,
+        results,
+        *,
+        search_dir=None,
+        search_query=None,
+        use_index=None,
+        mode=None,
+    ):
+        self._result_dir = search_dir if search_dir is not None else getattr(self, "_search_dir", None)
+        self._result_query = search_query if search_query is not None else getattr(self, "_search_query", None)
+        indexed = use_index if use_index is not None else getattr(self, "_indexed_search", True)
+        active_mode = mode if mode is not None else self.search_mode.get()
         self.populate_results(results)
+        self._set_busy(False)
         prefix = "[TEST STUB] " if self.is_stub_mode else ""
         if not results:
             self.status_var.set(prefix + "Không tìm thấy video phù hợp.")
-            if self.search_mode.get() == "original":
+            if active_mode == "original":
                 self.hint_var.set("Muốn xem cảnh gần giống? Chọn Tìm video tương tự rồi nhấn Tìm kiếm.")
             else:
                 self.hint_var.set("Thử bỏ chọn K-Means để quét toàn bộ kho."
-                                  if self._indexed_search else "Đã quét toàn bộ kho. Hãy thử một đoạn khác.")
+                                  if indexed else "Đã quét toàn bộ kho. Hãy thử một đoạn khác.")
         else:
             self.status_var.set(f"{prefix}Tìm thấy {len(self._row_data)} kết quả. Chọn So sánh song song để đối chiếu.")
 
-    def _handle_error(self, message):
+    def _show_alert(self, message):
+        """Hiển thị cảnh báo UI/xem trước mà không mở khóa worker đang chạy."""
+        if not self._busy:
+            self.status_var.set(f"Lỗi: {message}")
+        self.error_handler("Lỗi VideoRetrieval", message)
+
+    def _handle_worker_error(self, message):
         self._set_busy(False, f"Lỗi: {message}")
         self.error_handler("Lỗi VideoRetrieval", message)
+
+    def _handle_error(self, message):
+        self._handle_worker_error(message)
 
     def populate_results(self, results):
         """Nạp danh sách kết quả vào bảng Treeview."""
@@ -466,17 +516,20 @@ class VideoRetrievalApp:
             return
         video_dir = self.video_dir_var.get().strip()
         if not video_dir:
-            self._handle_error("Vui lòng chọn thư mục video nguồn.")
+            self._show_alert("Vui lòng chọn thư mục video nguồn.")
             return
 
+        self._request_seq += 1
+        request_id = self._request_seq
+        self._active_request_id = request_id
         self._set_busy(True, "Đang lập chỉ mục K-Means...")
 
         def worker():
             try:
                 result = self.build_index_cb(video_dir)
-                self.task_queue.put(("build_done", result))
+                self.task_queue.put(("build_done", (request_id, result)))
             except Exception as exc:
-                self.task_queue.put(("error", str(exc)))
+                self.task_queue.put(("worker_error", (request_id, str(exc))))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -487,26 +540,34 @@ class VideoRetrievalApp:
         query_path = self.query_path_var.get().strip()
         video_dir = self.video_dir_var.get().strip()
         if not query_path:
-            self._handle_error("Vui lòng chọn video truy vấn.")
+            self._show_alert("Vui lòng chọn video truy vấn.")
             return
         if not video_dir:
-            self._handle_error("Vui lòng chọn thư mục video nguồn.")
+            self._show_alert("Vui lòng chọn thư mục video nguồn.")
             return
         try:
             top_k = int(self.top_k_var.get())
             if top_k < 1:
                 raise ValueError
         except (tk.TclError, ValueError):
-            self._handle_error("Top K phải là số nguyên dương.")
+            self._show_alert("Top K phải là số nguyên dương.")
             return
 
         use_index = bool(self.use_index_var.get())
-        self._search_dir = resolve_path(video_dir)
-        self._search_query = resolve_path(query_path)
+        mode = self.search_mode.get()
+        search_dir = resolve_path(video_dir)
+        search_query = resolve_path(query_path)
+        self._result_dir = None
+        self._result_query = None
+        self._search_dir = search_dir
+        self._search_query = search_query
         self._indexed_search = use_index
-        options = {"mode": "similar"} if self.search_mode.get() == "similar" else {}
+        options = {"mode": "similar"} if mode == "similar" else {}
         self.populate_results([])
         self.hint_var.set("")
+        self._request_seq += 1
+        request_id = self._request_seq
+        self._active_request_id = request_id
         self._set_busy(True, "Đang trích xuất đặc trưng và tìm kiếm...")
 
         def worker():
@@ -518,9 +579,11 @@ class VideoRetrievalApp:
                     use_index=use_index,
                     **options,
                 )
-                self.task_queue.put(("search_done", results))
+                self.task_queue.put(
+                    ("search_done", (request_id, search_dir, search_query, use_index, mode, results))
+                )
             except Exception as exc:
-                self.task_queue.put(("error", str(exc)))
+                self.task_queue.put(("worker_error", (request_id, str(exc))))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -528,38 +591,43 @@ class VideoRetrievalApp:
         """Mở video nguồn của dòng đang chọn trong bảng kết quả."""
         selected = self.tree.selection()
         if not selected:
-            self._handle_error("Vui lòng chọn một kết quả trong bảng.")
+            self._show_alert("Vui lòng chọn một kết quả trong bảng.")
             return
         row = self._row_data.get(selected[0])
         if row is None:
             return
         try:
             folder = self._result_dir or resolve_path(self.video_dir_var.get())
-            path = (folder / row["video_id"]).resolve()
-            if not path.is_relative_to(folder.resolve()):
-                raise ValueError("Video nằm ngoài kho đã tìm.")
+            path = resolve_video_path(folder, row["video_id"])
+            if path.suffix.lower() not in _video_extensions():
+                raise ValueError(f"Không tìm thấy video hợp lệ: {path}")
             if compare:
                 from video_player import Player
-                if not self._result_query.is_file() or not path.is_file():
-                    raise ValueError("Video đã di chuyển. Hãy tìm kiếm lại.")
+                if (
+                    not path.is_file()
+                    or self._result_query is None
+                    or not self._result_query.is_file()
+                    or self._result_query.suffix.lower() not in _video_extensions()
+                ):
+                    raise ValueError("Video đã di chuyển hoặc không hợp lệ. Hãy tìm kiếm lại.")
                 Player(self.root, self._result_query, open_video_file,
                        compare=(path, row["start_time"], row["end_time"]))
             else:
                 self._preview(path, row["start_time"], row["end_time"])
             self._update_hint_for_row(row)
         except Exception as exc:
-            self._handle_error(str(exc))
+            self._show_alert(str(exc))
 
     def open_query_video(self):
         """Xem và tua video truy vấn."""
         query_str = self.query_path_var.get().strip()
         if not query_str:
-            self._handle_error("Chưa chọn video truy vấn.")
+            self._show_alert("Chưa chọn video truy vấn.")
             return
         try:
             self._preview(resolve_path(query_str))
         except Exception as exc:
-            self._handle_error(str(exc))
+            self._show_alert(str(exc))
 
     def _preview(self, path, start=0.0, end=None):
         from video_player import Player

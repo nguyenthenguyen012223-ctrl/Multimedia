@@ -13,7 +13,7 @@
 - `tests/test_kmeans.py`
 - `tests/test_storage.py`
 - `tests/test_interface.py`
-- `docs/DUC_PROGRESS.md`, `docs/DUC_REPORT.md`, `docs/DUC_HANDOVER.md`
+- `docs/DUC_PROGRESS.md`, `docs/DUC_REPORT.md`, `docs/DUC_HANDOVER.md`, `docs/DUC_GUI_REAL.png`
 
 ## 2. API công khai và cách gọi
 
@@ -50,7 +50,7 @@
 - `run_gui(build_index=None, search=None)`
   - Khớp lời gọi `interface.run_gui(retrieval.build_index, retrieval.search)` trong `main.py`.
   - Chạy trực tiếp `python interface.py` sẽ bật chế độ test stub có ghi nhãn rõ ràng.
-- Các hàm hỗ trợ đã tách để dễ test: `format_results_for_table(results)`, `resolve_video_path(video_dir, video_id)`, `open_video_file(path)`, `make_stub_callbacks()`, lớp `VideoRetrievalApp`.
+- Các hàm hỗ trợ đã tách để dễ test: `format_results_for_table(results)`, `resolve_video_path(video_dir, video_id)` (bắt buộc đường dẫn nằm trong `video_dir`), `open_video_file(path)` (kiểm tra phần mở rộng video hợp lệ trước khi gọi trình phát), `make_stub_callbacks()`, lớp `VideoRetrievalApp` (lưu `_result_dir` theo từng lượt tìm kiếm).
 
 ## 3. Phụ thuộc
 
@@ -59,16 +59,14 @@
 
 ## 4. Lệnh kiểm thử và kết quả thật
 
-- Lệnh kiểm thử:
+- Lệnh kiểm thử (trong `.venv` đã cài `opencv-python 4.14.0`):
   ```powershell
-  python -m unittest discover -s tests -p "test_*.py" -v
+  .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
   ```
 - Kết quả trên máy Windows (Python `3.12.16`):
-  - `Ran 18 tests in 0.408s — OK` (toàn bộ 18 test trong `test_hamming.py`, `test_kmeans.py`, `test_storage.py`, `test_interface.py` đều đạt).
-- Kiểm tra khởi tạo cửa sổ Tkinter: `VideoRetrievalApp` hiển thị bình thường (`783x495+156+156`), đủ cột bảng Top 5 và chế độ stub.
+  - `Ran 96 tests in 0.732s — OK` (toàn bộ 96 test toàn dự án đều đạt; riêng 4 module của Đức đạt **21/21**: `test_hamming.py`: 3, `test_kmeans.py`: 6, `test_storage.py`: 4, `test_interface.py`: 8).
+- Kiểm thử GUI tích hợp với `retrieval.build_index` / `retrieval.search` trên 5 video MP4 thật (`video_005.mp4`, `video_013.mp4`–`video_016.mp4`) + `query_005.mp4`: lập chỉ mục `5 video, 5 cụm` (`9.93s`), tìm kiếm ra `video_005.mp4` hạng 1 (`score=0.9490`, `9.50–14.00s`, `0.57s`), mở `Player` thành công, xử lý lỗi video hỏng an toàn; ảnh chụp tại `docs/DUC_GUI_REAL.png`.
 
 ## 5. Hạn chế và việc chưa xong
 
-- Chưa kiểm thử tích hợp thực tế với `retrieval.py` và kho video thật trên nhánh này (cần Leader merge các nhánh để chạy end-to-end).
-- Chưa chụp ảnh màn hình GUI chạy trên video thật để đưa vào slide/Word cho Hiếu; sẽ bổ sung sau khi ghép đủ pipeline.
-- Cần đẩy nhánh `feature/indexing-ui` lên remote và tạo PR để Nguyên review trước khi merge vào `main`.
+- Cần push bản cập nhật mới nhất trên nhánh `feature/indexing-ui` và tạo PR để Nguyên duyệt merge vào `main`.
